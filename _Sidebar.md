@@ -19,5 +19,6 @@
 - [[MCP Server and Tools]]
 - [[Configuration]]
 - [[Deployment and Infrastructure]]
+- [[Operations and Production Preflight]]
 - [[Development Guide]]
 - [[Roadmap and Status]]
