@@ -6,9 +6,10 @@ pass. It mirrors the current repository runbook at
 
 ## Current Status
 
-Exact 1:1 blueprint parity is not complete yet. Tier-A source wiring and local
-readiness are closed, but all 10 strict-audit rows remain `Partial` until an
-operator captures real production-infrastructure evidence.
+As of `main` `a27d055` with green CI, exact 1:1 blueprint parity is not
+complete yet. Tier-A source wiring and local readiness are closed, but all 10
+strict-audit rows remain `Partial` until an operator captures real
+production-infrastructure evidence.
 
 Preflight, local staging, and offline custody checks are setup proof only. They
 do not flip a row to `Done`.
@@ -97,9 +98,9 @@ infra/scripts/capture-production-evidence.sh \
   "$PREFLIGHT_OUT_ROOT"
 ```
 
-Preflight validates production scope, exact command coverage, unresolved
-placeholders, secret-bearing CLI options, absolute external custody paths, and
-manifest-referenced input artifacts.
+Preflight validates production scope, exact command coverage, absence of
+unresolved placeholders, absence of secret-bearing CLI options, absolute
+external custody paths, and manifest-referenced input artifacts.
 
 Accepted input artifacts are copied into `OUT_ROOT/input-artifacts/` with
 per-file size and SHA-256 metadata. The copied operator manifest is rewritten to
@@ -144,9 +145,9 @@ The resulting `summary.json` records the `bundle_fingerprint` used for handoff.
 After capture, recheck the completed bundle without contacting production:
 
 ```bash
-python -m mnemosyne.cli production-evidence-verify \
+"$PYTHON" -m mnemosyne.cli production-evidence-verify \
   /secure/path/to/production-evidence-bundle \
-  --expected-fingerprint "$BUNDLE_FINGERPRINT"
+  --expected-bundle-fingerprint "$BUNDLE_FINGERPRINT"
 ```
 
 The verifier rechecks:
