@@ -152,7 +152,7 @@ infra/scripts/render-production-soak-manifest.sh \
   --output /secure/production-soak-manifest.json                       # -> external 0600 manifest
 
 # 2. Capture: run the *-ops-check / provider-check captures through the hardened
-#    wrapper (input-artifact preflight + redaction scan + custody manifest).
+#    wrapper (hash-bound input snapshots + redaction scan + custody manifest).
 infra/scripts/capture-production-evidence.sh \
   /secure/production-soak-manifest.json \
   /secure/path/to/mnemosyne-production-evidence                        # -> evidence bundle + summary.json
@@ -174,7 +174,7 @@ Step 2 (`deployment-soak --evidence-dir` under the wrapper) plus step 3 (`releas
 
 | Milestone | Blended % | What changed |
 |---|---|---|
-| **Now** (Tier A + Lane-G local readiness + manifest/custody hardening) | **~82%** | Mandatory source wirings closed; 6/6 SLOs proven; full compose-Postgres suite green; local hosted-MCP soaks pass; local real-service evidence passes through `deployment-soak` / scoped `release-audit`; production manifest rendering is fail-closed; bundles rechecked offline via `production-evidence-verify` |
+| **Now** (Tier A + Lane-G local readiness + manifest/custody hardening) | **~82%** | Mandatory source wirings closed; 6/6 SLOs proven; full compose-Postgres suite green; local hosted-MCP soaks pass; local real-service evidence passes through `deployment-soak` / scoped `release-audit`; production manifest rendering is fail-closed with hash-bound staged input snapshots; bundles rechecked offline via `production-evidence-verify` |
 | After **Tier B** (real-infra evidence) | **~97%** | 10 strict-audit rows flip `Partial → Done` |
 | After **Tier C** + sign-off | **100%** | Post-evidence multimodal / LoRA polish + v1.0 attestation; re-run `.planning/STRICT-BLUEPRINT-PARITY-AUDIT.md` and supersede with a release attestation |
 

@@ -208,9 +208,9 @@ flowchart LR
 
 **2. `release-audit`** requires the **frozen production command profile** (`PRODUCTION_RELEASE_REQUIRED_COMMANDS`, a **28**-command tuple enforced exactly — no missing, duplicate, or unknown commands), the 15 provider subchecks above, **non-local** retrieval/provider evidence, redaction flags, and an optional expected fingerprint before marking a bundle release-ready. This tuple is the soak allowlist minus `mcp-sse-soak` (legacy SSE is still soaked but not required for sign-off).
 
-**Evidence custody.** The deployment evidence manifest binds report/check artifacts with **SHA-256 digests**; `release-audit` verifies those digests, rejects any artifact path resolving outside the bundle, and confirms retained check JSON matches the audited report. A successful capture writes `bundle-manifest.json` (per-artifact hashes) and surfaces its `bundle_fingerprint` in `summary.json` as the chain-of-custody record.
+**Evidence custody.** The deployment evidence manifest binds report/check artifacts with **SHA-256 digests**; `release-audit` verifies those digests, rejects any artifact path resolving outside the bundle, and confirms retained check JSON matches the audited report. The production wrapper also snapshots manifest-referenced input artifacts under `OUT_ROOT/input-artifacts/`, records per-file size/SHA-256 metadata, and rewrites the copied operator manifest to those staged paths. A successful capture writes `bundle-manifest.json` (per-artifact hashes) and surfaces its `bundle_fingerprint` in `summary.json` as the chain-of-custody record.
 
-**3. `production-evidence-verify`** (offline) rechecks a completed bundle's custody metadata, `redaction-scan.json`, every manifest-listed artifact hash/size, the captured `release-audit.json`, and a fresh offline **replay** of `release-audit` against `evidence/manifest.json` — **without contacting production or rerunning the soak**. It cannot flip a strict-audit row to Done unless the bundle was originally captured against deployed infrastructure.
+**3. `production-evidence-verify`** (offline) rechecks a completed bundle's custody metadata, `redaction-scan.json`, staged input artifact metadata, every retained artifact hash/size, the captured `release-audit.json`, and a fresh offline **replay** of `release-audit` against `evidence/manifest.json` — **without contacting production or rerunning the soak**. It cannot flip a strict-audit row to Done unless the bundle was originally captured against deployed infrastructure.
 
 ### Local vs. production capture (do not conflate)
 
@@ -219,7 +219,7 @@ flowchart LR
 | `capture-local-evidence.sh` | `release-audit --allow-provider-local` | timestamped `/tmp/mnemosyne-tierb-local-evidence-*` | **Setup proof only.** Validates Keycloak/Vault/retrieval-metadata/C2PA mechanics; does **not** prove live ParadeDB/AGE/pgvector or claim production validation. |
 | `capture-production-evidence.sh` | `release-audit --require-production-validated --require-provider-forbid-local` | absolute external custody path (new/empty) | **Tier-B production parity.** Requires an operator-asserted, production-scoped manifest. |
 
-The renderer/wrapper is fail-closed: it rejects unresolved `MNEMOSYNE_PROD_*` placeholders (filled outside the repo from `infra/templates/production-render.env.example`), secret-bearing CLI options (`--idp-token`, `--session-secret`, `--auth-token`, `--password`), high-confidence secret material, repo-local or non-empty output roots, and any manifest not asserting `validation_scope.production_validated=true` / `target_environment="production"` / `operator_asserted=true`. Put secrets in env vars, files, or command-backed providers — never in manifest `args`.
+The renderer/wrapper is fail-closed: it rejects unresolved `MNEMOSYNE_PROD_*` placeholders (filled outside the repo from `infra/templates/production-render.env.example`), secret-bearing CLI options (`--idp-token`, `--session-secret`, `--auth-token`, `--password`), high-confidence secret material, repo-local or non-empty output roots, missing/symlinked/unscanned input artifacts, and any manifest not asserting `validation_scope.production_validated=true` / `target_environment="production"` / `operator_asserted=true`. Accepted input artifacts are copied to immutable staged snapshots before capture. Put secrets in env vars, files, or command-backed providers — never in manifest `args`.
 
 ### Subsystem ops-checks
 
@@ -227,7 +227,7 @@ Ten subsystem checks validate **redacted** evidence bundles (no raw tokens/keys/
 
 `auth-ops-check`, `mcp-ops-check`, `retrieval-ops-check`, `privacy-ops-check`, `provenance-ops-check`, `consolidation-ops-check`, `multimodal-ops-check`, `worker-ops-check`, `tls-lifecycle-ops-check`, `ops-dashboard-check`.
 
-> See `infra/README.md` and `infra/PRODUCTION-EVIDENCE.md` for the operator runbook, and **[[Roadmap and Status]]** for how these Tier-B checks close the last ~18%.
+> See [[Operations and Production Preflight]] for the operator runbook, `infra/README.md` / `infra/PRODUCTION-EVIDENCE.md` for the repository source files, and **[[Roadmap and Status]]** for how these Tier-B checks close the last ~18%.
 
 ## Container hygiene
 
