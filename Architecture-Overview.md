@@ -2,7 +2,7 @@
 
 Mnemosyne is a **local-first memory compiler for AI agents**: a single Python process (`mnemosyne-memory` v0.1.0, Python ≥ 3.12, Apache-2.0) that compiles a stream of interactions into a durable, auditable, queryable memory. This page is the bird's-eye view; each linked page drills into a subsystem.
 
-> **Maturity (2026-06):** ~82% blended completion — roughly **85% functional/architectural scaffold** and **55–60% production-grade 1:1 blueprint parity**. All **6/6 headline SLOs are proven** (see [Service-level objectives](#service-level-objectives)). The remaining ~18% is **Tier-B operator-captured real-infrastructure evidence** (real IdP, Vault/KMS, ParadeDB/Apache AGE, hosted embedding/reranker/trainer endpoints, C2PA trust roots) gathered through deployment-soak and release-audit — not feature code. The authoritative status doc is `docs/ROADMAP-TO-100.md`; the proven SLOs are recorded in `eval/calibration/report.json`. See [[Roadmap and Status]].
+> **Maturity (2026-07):** strict Tier-B production evidence is attested by `capture-bc10`, and all **6/6 headline SLOs are proven** (see [Service-level objectives](#service-level-objectives)). The retained evidence bundle passed 29-command `deployment-soak`, `release-audit ok:true` with 0 findings, and offline `production-evidence-verify ok:true` against the out-of-band fingerprint record. The authoritative status doc is `docs/ROADMAP-TO-100.md`; the proven SLOs are recorded in `eval/calibration/report.json`. See [[Roadmap and Status]].
 
 ## Distribution and entry points
 

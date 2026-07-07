@@ -187,7 +187,7 @@ flowchart LR
 - `REVIEW.md` and `CONFIG-DRIFT-CHECKS.md` at the repo root capture review findings and the drift checklist.
 - The authoritative design source is the **Mnemosyne v2 Build Blueprint** (read-only, off-repo); it controls implementation.
 
-See **[[Roadmap and Status]]** for the path to 100% (the remaining work is Tier-B operator-captured real-infrastructure evidence, not feature code).
+See **[[Roadmap and Status]]** for current status. Tier-B operator-captured real-infrastructure evidence is now attested by `capture-bc10`; future work should preserve that evidence path rather than replacing it with local-only tests.
 
 ## Ops-check / soak scripts (Tier-B evidence)
 

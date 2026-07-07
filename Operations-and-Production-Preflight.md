@@ -1,22 +1,23 @@
 # Operations and Production Preflight
 
-This page is the GitHub-wiki operator reference for the final Tier-B evidence
-pass. It mirrors the current repository runbook at
+This page is the GitHub-wiki operator reference for Tier-B evidence capture and
+recapture. It mirrors the current repository runbook at
 `infra/PRODUCTION-EVIDENCE.md`.
 
 ## Current Status
 
-As of `main` `a27d055` with green CI, exact 1:1 blueprint parity is not
-complete yet. Tier-A source wiring and local readiness are closed, but all 10
-strict-audit rows remain `Partial` until an operator captures real
-production-infrastructure evidence.
+As of 2026-07-07, Tier-B production evidence is attested by `capture-bc10`.
+Tier-A source wiring and local readiness are closed, and all 10 strict-audit
+rows are `Done` because an operator captured real production-infrastructure
+evidence.
 
-Preflight, local staging, and offline custody checks are setup proof only. They
-do not flip a row to `Done`.
+Preflight and local staging remain setup proof only. The accepted production
+surface is the retained `capture-bc10` bundle plus offline custody verification:
+fingerprint `sha256:6dc117d6bb95e7a683915d432b2d2b21997133e9bfbd53624427a7317eeb2271`.
 
 ## Acceptance Path
 
-The only sanctioned path for flipping a Tier-B row is:
+The only sanctioned path for flipping or re-flipping a Tier-B row is:
 
 1. An operator runs the existing gate against real infrastructure.
 2. Evidence is captured through `deployment-soak --evidence-dir` with:
@@ -28,8 +29,9 @@ The only sanctioned path for flipping a Tier-B row is:
 4. `production-evidence-verify` rechecks the completed bundle offline for
    custody integrity.
 
-No new `*-ops-check` gate is needed to close these rows. Missing work is
-operator-captured real-infrastructure evidence, not another local test.
+No new `*-ops-check` gate is needed to close these rows. Future recaptures
+should reuse the same production evidence path rather than adding local tests as
+a substitute.
 
 ## Required External Inputs
 
@@ -138,7 +140,8 @@ The wrapper performs:
 4. `release-audit --evidence-manifest ... --require-production-validated --require-provider-forbid-local`
 5. final bundle manifest creation with retained artifact size/SHA-256 hashes
 
-The resulting `summary.json` records the `bundle_fingerprint` used for handoff.
+The resulting `summary.json` records the `bundle_fingerprint`; retain the
+external fingerprint record for reviewer handoff.
 
 ## Offline Custody Verification
 
@@ -147,7 +150,7 @@ After capture, recheck the completed bundle without contacting production:
 ```bash
 "$PYTHON" -m mnemosyne.cli production-evidence-verify \
   /secure/path/to/production-evidence-bundle \
-  --expected-bundle-fingerprint "$BUNDLE_FINGERPRINT"
+  --fingerprint-record /secure/path/to/bundle-fingerprint.json
 ```
 
 The verifier rechecks:

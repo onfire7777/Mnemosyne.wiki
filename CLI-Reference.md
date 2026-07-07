@@ -259,12 +259,12 @@ The MCP server (`mneme-mcp`) exposes four transports — a deterministic stdio J
 | Command | Purpose |
 |---|---|
 | `deployment-soak` | Run an allowlisted manifest of preflights (requires `--soak-manifest`, or `MNEMOSYNE_DEPLOYMENT_SOAK_MANIFEST`; shell-free). The allowlist is `DEPLOYMENT_SOAK_COMMANDS` (**29 commands**) |
-| `release-audit` | Second-stage release gate over the **28-command** `PRODUCTION_RELEASE_REQUIRED_COMMANDS` (requires production-validated evidence) |
-| `production-evidence-verify` | Verify retained production evidence — takes a **positional `bundle_dir`** (not `--bundle`), with optional `--expected-bundle-fingerprint` |
+| `release-audit` | Second-stage release gate over the **29-command** `PRODUCTION_RELEASE_REQUIRED_COMMANDS` (requires production-validated evidence) |
+| `production-evidence-verify` | Verify retained production evidence — takes a **positional `bundle_dir`** (not `--bundle`), preferably with `--fingerprint-record` |
 | `auth-ops-check` · `worker-ops-check` · `retrieval-ops-check` · `privacy-ops-check` · `consolidation-ops-check` · `multimodal-ops-check` · `tls-lifecycle-ops-check` · `ops-dashboard-check` | Subsystem-specific production-evidence bundles |
 | `ops-report` | Static observability dashboard with an `ok` tripwire |
 
-> The `DEPLOYMENT_SOAK_COMMANDS` allowlist (29) is one larger than `PRODUCTION_RELEASE_REQUIRED_COMMANDS` (28) — it additionally includes `mcp-sse-soak`. Keep the two counts distinct.
+> The current `PRODUCTION_RELEASE_REQUIRED_COMMANDS` profile contains 29 commands and includes `postgres-role-check`. Treat older command-count references as historical.
 
 > **Redaction guarantee.** The `*-ops-check`, `*-soak`, `deployment-soak`, `release-audit`, and `production-evidence-verify` commands operate on **redacted evidence bundles** — they never echo tokens, keys, queries, embeddings, or PII. They prove a *deployment* (not just the code) is correct, which is the Tier-B evidence path described in **[[Roadmap and Status]]**.
 

@@ -163,7 +163,7 @@ python -m mnemosyne.cli mcp-ops-check --bundle ./mcp-ops.json --require-legacy-s
 - `mcp-sse-soak` — validates a *separately-deployed legacy* SSE endpoint: bounded `text/event-stream` handshakes, an `endpoint` event with data, secret-redacted previews; fails closed on non-SSE endpoints.
 - `mcp-ops-check` — validates a production MCP evidence bundle (`http_json_rpc` + `streamable_http`, optional/required `legacy_sse`, `tls`), requiring HTTPS non-local URLs, schema / stateless / bearer / signed-session proof, and verified redaction of raw tokens, requests, and responses.
 
-These soaks may also be orchestrated by the higher-level **`deployment-soak`** → **`release-audit`** gates. The two gates use deliberately distinct allowlists: `deployment-soak` runs `DEPLOYMENT_SOAK_COMMANDS` (**29 preflights**, which includes `mcp-sse-soak`), whereas `release-audit` requires `PRODUCTION_RELEASE_REQUIRED_COMMANDS` (**28 commands** — the same set minus the legacy `mcp-sse-soak`).
+These soaks may also be orchestrated by the higher-level **`deployment-soak`** -> **`release-audit`** gates. The current `release-audit` profile requires `PRODUCTION_RELEASE_REQUIRED_COMMANDS` (**29 commands**, including `postgres-role-check`).
 
 ## Related pages
 

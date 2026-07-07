@@ -206,7 +206,7 @@ flowchart LR
 | `worker-ops-check` | `worker-run` | `projection-recompute-once` | `gate-suite-check` |
 | `ops-report` | | | |
 
-**2. `release-audit`** requires the **frozen production command profile** (`PRODUCTION_RELEASE_REQUIRED_COMMANDS`, a **28**-command tuple enforced exactly — no missing, duplicate, or unknown commands), the 15 provider subchecks above, **non-local** retrieval/provider evidence, redaction flags, and an optional expected fingerprint before marking a bundle release-ready. This tuple is the soak allowlist minus `mcp-sse-soak` (legacy SSE is still soaked but not required for sign-off).
+**2. `release-audit`** requires the **frozen production command profile** (`PRODUCTION_RELEASE_REQUIRED_COMMANDS`, a **29**-command tuple enforced exactly — no missing, duplicate, or unknown commands), the 15 provider subchecks above, **non-local** retrieval/provider evidence, redaction flags, and the retained evidence/custody fingerprint before marking a bundle release-ready.
 
 **Evidence custody.** The deployment evidence manifest binds report/check artifacts with **SHA-256 digests**; `release-audit` verifies those digests, rejects any artifact path resolving outside the bundle, and confirms retained check JSON matches the audited report. The production wrapper also snapshots manifest-referenced input artifacts under `OUT_ROOT/input-artifacts/`, records per-file size/SHA-256 metadata, and rewrites the copied operator manifest to those staged paths. A successful capture writes `bundle-manifest.json` (per-artifact hashes) and surfaces its `bundle_fingerprint` in `summary.json` as the chain-of-custody record.
 
@@ -227,7 +227,7 @@ Ten subsystem checks validate **redacted** evidence bundles (no raw tokens/keys/
 
 `auth-ops-check`, `mcp-ops-check`, `retrieval-ops-check`, `privacy-ops-check`, `provenance-ops-check`, `consolidation-ops-check`, `multimodal-ops-check`, `worker-ops-check`, `tls-lifecycle-ops-check`, `ops-dashboard-check`.
 
-> See [[Operations and Production Preflight]] for the operator runbook, `infra/README.md` / `infra/PRODUCTION-EVIDENCE.md` for the repository source files, and **[[Roadmap and Status]]** for how these Tier-B checks close the last ~18%.
+> See [[Operations and Production Preflight]] for the operator runbook, `infra/README.md` / `infra/PRODUCTION-EVIDENCE.md` for the repository source files, and **[[Roadmap and Status]]** for the retained `capture-bc10` Tier-B attestation.
 
 ## Container hygiene
 

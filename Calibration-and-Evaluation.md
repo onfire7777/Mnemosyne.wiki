@@ -225,7 +225,7 @@ The headline ECE **0.0063** (precisely `0.006271`) and Brier **0.00016** come fr
 | `slo_report_latest.md` / `.json` | **FLOOR — advisory only** | local-deterministic (hashing pseudo-embeddings), **SHADOW** mode, suite_size 25 < N 40; reports **6/11** pass with recall 0.7222 / nDCG 0.6667 / ECE 0.2. Not a failure of the proven path — a different, lower-fidelity run. |
 | `KEYSTONE_PROOF.md` | **Historical / superseded** (self-labels so in its own header) | the earlier run that exposed the local-embedding seam + recorded a **failing** ECE of **0.20**; do **not** cite it as SLO-pass evidence. Seam closed; superseded by the definitive run above and summarized in `docs/ROADMAP-TO-100.md`. |
 
-**Completion model.** Blended ≈ **82 %** (≈85 % functional/architectural scaffold; ≈55–60 % production-grade 1:1 parity). **6/6 headline SLOs pass.** The remaining ≈18 % is **Tier-B operator-captured real-infrastructure evidence** (real IdP/Keycloak, Vault/KMS, ParadeDB/Apache AGE, hosted embedding/reranker/trainer endpoints, C2PA trust roots) — captured via deployment-soak + release-audit, **not feature code**. See **[[Roadmap and Status]]**.
+**Completion model.** **6/6 headline SLOs pass**, and strict Tier-B production evidence is now attested by `capture-bc10`. The retained bundle passed deployment-soak, release-audit, and offline production-evidence verification; see **[[Roadmap and Status]]**.
 
 ---
 

@@ -231,7 +231,7 @@ Seven hard, machine-checked limits on memory mutation/deletion/trust/reward/cade
 
 | Term | Definition |
 |---|---|
-| **Completion (~82%)** | Blended program completion: ~85% functional/architectural scaffold; ~55–60% production-grade 1:1 parity. The remaining ~18% is **Tier-B** operator-captured real-infrastructure evidence (real IdP/Keycloak, Vault/KMS, ParadeDB/Apache AGE, hosted embedding/reranker/trainer endpoints, C2PA trust roots) — captured via deployment-soak + release-audit, **not** feature code. Authoritative status: **[[Roadmap and Status]]**. |
+| **Tier-B attestation** | The current production-evidence status: `capture-bc10` passed the 29-command deployment-soak profile, `release-audit ok:true` with 0 findings, and offline `production-evidence-verify ok:true` against the out-of-band fingerprint record. Authoritative status: **[[Roadmap and Status]]**. |
 | **Headline SLO set** | The six gated SLOs (recall@k, nDCG@k, G2 lift, poison-block, ECE, fast-path P95), all currently passing. The proof of record is the Wave-5 definitive run + `eval/calibration/report.json`, summarized in `docs/ROADMAP-TO-100.md`; the historical `KEYSTONE_PROOF.md` is **superseded** (it records a failing ECE of 0.20) and is not current evidence. The multi-hop hard-QA answer-synthesis numbers are a known non-headline gap. Live values: **[[Roadmap and Status]]**. |
 
 ---
