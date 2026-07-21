@@ -182,6 +182,7 @@ Run it: `python eval/run_eval.py` (full) or `--quick` (smoke). All point estimat
 | `eval/datasets/` | `retrieval_curated.json`, `poison_suite.json` (6 MINJA/AgentPoison attacks), `belief_cases.json` |
 | `eval/datasets/v2/` | `generate_v2.py` (corpus gen), `retrieval_v2.json` (45 queries; 44 answerable scored), `qa_hard_v2.json` (24 hard multi-hop), `run_eval_v2.py`, `run_slo_v2_definitive.py`, `v2_judge.py` (deterministic distractor-aware judge; the LLM-judge stand-in) |
 | `eval/calibration/` | ECE runner (`runner.py`) + dataset + `report.json` |
+| `eval/public/` | signed-session public-action evaluator (`action_cli.py`) + `runner.py` / `bundle.py` / `registry.json`; the development-split PM-Bench / TriggerBench / Working-Memory suites — all `publishable:false` |
 | `eval/benches/` | OQ benches: PPR latency (oq1), recompute amplification (oq3), demotion objective (oq4), capability overhead (oq7) |
 | `eval/latency/`, `eval/latency_warm/` | cold (subprocess) and warm (in-process) latency harnesses + reports |
 | `eval/replay_fidelity/` | FR-17 consolidation-replay accuracy gate + scorer |
@@ -209,6 +210,16 @@ Each CLI call is a fresh Python process, so raw wall-time includes interpreter +
 ### ECE provenance
 
 The headline ECE **0.0063** (precisely `0.006271`) and Brier **0.00016** come from `eval/calibration/report.json` (`ece.policy_threshold.overall` / `.brier`), produced by `eval/calibration/runner.py`, which drives the **real engine through the public CLI** (capture / search / calibration-tune) and derives "correct" from real retrieval: **25/25 good abstains, 0 false accepts, `meets_target: true`** over **55 probes** (30 answerable, 25 unanswerable). This support-aware run superseded the earlier flat-confidence floor (ECE ≈ 0.20 in the superseded `KEYSTONE_PROOF.md`).
+
+### Public action evaluator — development-split memory suites (I0R)
+
+The **W3 I0R signed-session public-action evaluator** (`eval/public/action_cli.py`) drives a public **deterministic-action** probe against the *real* production CLI over the signed-session seam (it mints its own Mnemosyne session token, exactly as an agent host would, and never imports a memory engine — see [[Security Privacy and Provenance]]). It exercises the merged prospective- and working-memory planes through three **development-split** suites:
+
+- `pm-bench-development` — prospective-memory (PM-Bench) scheduling / firing.
+- `triggerbench-development` — trigger-type coverage (TriggerBench).
+- `working-memory-action-development` — the working-memory action probe.
+
+> **These suites are `publishable:false` and `pbpp_headline_eligible:false`** (`eval/public/registry.json`, `runner.py`, `bundle.py`) — internal / development sanity only. They are **not** an independent external reproduction, and they add **no** public or headline benchmark claim; any bundle they produce is stamped non-publishable / not-headline-eligible. The W3 planes merged without changing any headline number — see [[Roadmap and Status]].
 
 ---
 

@@ -13,8 +13,8 @@ Mnemosyne is a **local-first memory compiler for AI agents**: a single Python pr
 | License | **Apache-2.0** | `license` |
 | Core runtime dependency | **`cryptography>=42`** (the only mandatory dep) | `dependencies` |
 | Optional extras | `[postgres]` = `psycopg[binary]>=3.2` · `[mcp]` = `mcp>=1.28,<2` | `[project.optional-dependencies]` |
-| Console script `mneme` | CLI → `mnemosyne.cli:main` — **91 subcommands** | `[project.scripts]` |
-| Console script `mneme-mcp` | MCP server → `mnemosyne.mcp_server:main` — **48 tools** | `[project.scripts]` |
+| Console script `mneme` | CLI → `mnemosyne.cli:main` — **119 subcommands** | `[project.scripts]` |
+| Console script `mneme-mcp` | MCP server → `mnemosyne.mcp_server:main` — **59 tools** | `[project.scripts]` |
 | Source size | **41 `.py` files, ~35,283 lines** (`src/mnemosyne/`, recursive incl. `providers/`) | `find src/mnemosyne -name '*.py'` |
 
 Deliberately minimal stack: **no SQLAlchemy** (raw `psycopg3` + hand-written SQL), **no Pydantic** (stdlib `@dataclass(slots=True)`), **no LangChain**, **no Torch in core**. Everything beyond `cryptography` is an optional extra or a swappable provider with a local fallback. See [[Configuration]], [[Development Guide]].
@@ -23,8 +23,8 @@ Deliberately minimal stack: **no SQLAlchemy** (raw `psycopg3` + hand-written SQL
 
 ```mermaid
 flowchart TB
-    AGENT["AI Agent / LLM"] -->|MCP tools| MCP["mneme-mcp · 48 tools<br/>stdio shim (default) · SDK stdio<br/>SDK StreamableHTTP · hosted HTTP · legacy SSE"]
-    HUMAN["Operator / Developer"] -->|shell| CLI["mneme · 91 subcommands"]
+    AGENT["AI Agent / LLM"] -->|MCP tools| MCP["mneme-mcp · 59 tools<br/>stdio shim (default) · SDK stdio<br/>SDK StreamableHTTP · hosted HTTP · legacy SSE"]
+    HUMAN["Operator / Developer"] -->|shell| CLI["mneme · 119 subcommands"]
     CLI --> ENGINE["Memory Engine<br/>MemoryEngine protocol<br/>Local or Postgres"]
     MCP --> ENGINE
     ENGINE --> WORK["Background workers<br/>7 job kinds<br/>(see Background subsystem)"]
@@ -44,7 +44,7 @@ flowchart TB
     subgraph IF["① Interface"]
         cli["cli.py · mneme CLI (91 cmds)"]
         mcps["mcp_server.py · transports + auth"]
-        mcpt["mcp_tools.py · 48-tool facade"]
+        mcpt["mcp_tools.py · 59-tool facade"]
     end
     subgraph CORE["② Engine core"]
         eng["engine.py · MemoryEngine (Protocol) + LocalMemoryEngine + route()/RoutePlan"]
@@ -177,7 +177,7 @@ Source: `providers/__init__.py`, `retrieval.py`, `storage.py` (KMS), `provenance
 
 The dev compose image is `pgvector/pgvector:pg16` (PostgreSQL 16) with extensions **`pgcrypto`** and **`vector`** — the engine itself pins no server version. Production embeddings are **`VECTOR(1024)`**; `evidence.embedding` carries an **HNSW** index with `vector_cosine_ops`. (The local fallback embedder uses BLAKE2b at `dims=256`; only stored/production vectors are 1024-d.) Multi-tenant isolation is enforced by **row-level security** keyed on `mnemosyne_current_tenant()` on every tenant-scoped table.
 
-The schema (`sql/schema.sql`) defines **24 distinct tables**:
+The schema (`sql/schema.sql`) defines **28 distinct tables**:
 
 | Group | Tables |
 |---|---|
@@ -187,6 +187,7 @@ The schema (`sql/schema.sql`) defines **24 distinct tables**:
 | Eval & resources | `eval_cases`, `resources`, `merges` |
 | Audit & calibration | `deletion_log`, `conformal_calibration`, `audit_log` |
 | Runtime | `runtime_jobs`, `runtime_state` |
+| Working & prospective memory | `working_memory`, `intentions`, `intention_firing_receipts`, `intention_firing_receipts_v2` |
 
 Selected column facts: `self_model(id, tenant_id, metric, policy_version, value, metric_window TSTZRANGE)`; `audit_log(id, tenant_id` nullable`, actor, op, target_id, trust_tier, capability_tags, diff, at)`; `contradictions(id, tenant_id, a, b, detected_at, status, resolution)`; `branches.kind` is free `TEXT DEFAULT 'scratch'` (no enum constraint); `assertions.status ∈ {candidate, active, superseded, contested, quarantined, retracted}`. Full column-level detail: [[Data Model]].
 
@@ -258,7 +259,7 @@ Seven machine-checked rails bound mutation, deletion, and trust:
 
 ## MCP server: transports and auth
 
-`mneme-mcp` exposes the 48-tool facade over four served transports — plus a legacy SSE endpoint validated by `mcp-sse-soak` — (`mcp_server.py`). Hosted HTTP transports default to host `127.0.0.1`, port `8765`.
+`mneme-mcp` exposes the 59-tool facade over four served transports — plus a legacy SSE endpoint validated by `mcp-sse-soak` — (`mcp_server.py`). Hosted HTTP transports default to host `127.0.0.1`, port `8765`.
 
 | Transport | Flag | Endpoints |
 |---|---|---|

@@ -14,6 +14,7 @@ Mnemosyne treats memory as an **adversarial medium**: sources can be malicious, 
 | Identity spoofing | OIDC/JWT verification (sig · iss · aud · exp · nbf · iat) against JWKS; HMAC-signed Mnemosyne sessions | `security.py` (loader: `oidc_jwks.py`) |
 | Tampered media / fabricated provenance | C2PA verification + signed-provenance digest binding; unmatched manifests quarantined | `provenance.py`, `infra/c2pa` |
 | Secret-key compromise / right-to-erasure | Vault transit KMS; crypto-shred via key destruction; `HowProvenance.prune` propagates erasure to derived facts | `privacy.py`, `provenance.py`, `storage.py`, `infra/vault` |
+| Silent / partial custody sweep on hard-delete | **Signed deletion manifest** enumerates every custody surface; a **fail-closed** verifier refuses to report completion unless all are verified swept | `deletion.py`, `deletion_manifest.py` |
 | Secrets leaking into evidence bundles | Secret-pattern scanner for ops-evidence (`redaction-scan.json`) | `evidence_redaction.py` |
 | Data residency violation | Residency normalization + allow / cross-region-transfer enforcement | `privacy.py`, `policy.py` |
 
@@ -133,6 +134,10 @@ flowchart LR
 - **Preflight (no token minted/printed):** `idp-jwks-live-check`, `idp-authz-policy-check`, `idp-authz-policy-rollout-check`.
 - **Session-secret custody** is shell-free via `--session-secret-command` / `MNEMOSYNE_SESSION_SECRET_COMMAND`. The provider is invoked with action `get_session_secret` and must return JSON with exactly one of `secret` or `keyring` (the keyring form is `{"keyring": {kid: secret, …}, "active_key_id": …}`) — signing material is never echoed.
 
+### Signed-session public-action evaluator (`eval/public/action_cli.py`)
+
+The **W3 I0R** public-benchmark harness authenticates to the *real* production CLI exactly as an agent host would — a **client** responsibility. It **mints its own Mnemosyne session token** (pure standard-library HMAC-SHA256 over the canonical claim payload, reproducing `SessionTokenVerifier.sign` byte-for-byte) and presents it through the public `--session-token` seam, so the production CLI verifies the token with **no private coupling** (it never imports a memory engine). `ActionCLI` translates the deterministic-action probe's symbolic seam (`task.create` / `task.update` / `clock.inject` / `event.inject` / `intention.query` / `action.select`) into authenticated production intention subprocess commands (`intention-schedule` / `intention-update` / `intention-cancel` / `intention-evaluate`), driving them as a first-party `TrustTier.DIRECT_USER` (0) principal with the `prospective:evaluate` capability required for evaluation. It returns only the opaque, **data-only** action IDs the production evaluator fires — it never sees or forwards fixture gold, and it treats narrative and channel observations as **inert data** (never executed). The suites it drives are development-split and `publishable:false` — see [[Calibration and Evaluation]].
+
 ## Provenance & chain of custody (`provenance.py`, `source_truth.py`, `infra/c2pa`)
 
 ### Verification verdict (`ProvenanceDecision`)
@@ -189,6 +194,13 @@ For production custody, use `--object-key-provider command --object-key-command 
 | `shred_key` | `{"shredded": true}` |
 
 Validate the lifecycle (residency deny, legal delete, operator delete with corroboration) with `privacy-ops-check`.
+
+### Signed deletion manifest (fail-closed verify)
+
+Hard-delete and erasure additionally run through a **signed deletion manifest** — a saga that records what was swept and a verifier that refuses to declare success on an incomplete sweep.
+
+- **Resumable, receipted saga** (`deletion.py`): a `DeletionCoordinator` drives the teardown and a resumable `SQLiteDeletionLedger` persists receipts so an interrupted deletion resumes rather than silently under-sweeping.
+- **Fail-closed manifest verify** (`deletion_manifest.py`): the manifest is a JSON document under the versioned schema **`mnemosyne.deletion_manifest.v1`**. It enumerates every declared custody **surface** to sweep (e.g. `postgres`, `sqlite`, `object_storage`, `lexical_index`, `intentions`, `journal`, `queue`, `backups`, `kms`, `manifest_store`, `cache:*`, …) with per-surface verification state, a `policy` (`required_surfaces`), a `fence` (generation / ledger position), and a `summary`. The verifier **signs** the manifest (`evidence_signing`) and is **fail-closed**: it refuses to report completion unless every declared required surface is verified swept. It also echoes only vocabulary field names in errors (an allowlist), so custody-bearing values never leak into an error message.
 
 ### Data residency (`privacy.py`, `policy.py`)
 

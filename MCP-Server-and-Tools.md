@@ -1,6 +1,6 @@
 # MCP Server & Tools (`mneme-mcp`)
 
-`mneme-mcp` exposes Mnemosyne to AI agents over the **Model Context Protocol (MCP)**. It serves **48 tools** backed by the *same* `MemoryEngine` the CLI uses — identical backend, queue, providers, residency, encryption, and authorization enforcement. The console script `mneme-mcp` (declared in `pyproject.toml` `[project.scripts]` → `mnemosyne.mcp_server:main`) is a thin **transport + auth runtime**: the 48 tool *definitions* (names, descriptions, argument lists) live in `src/mnemosyne/mcp_tools.py` (the `TOOL_SPEC` list), which `mcp_server.py` imports and wraps into strict MCP `inputSchema` objects via `_to_mcp_tool_spec()` — adding the `type: "object"` envelope and `additionalProperties: false` that the schemas later emphasize.
+`mneme-mcp` exposes Mnemosyne to AI agents over the **Model Context Protocol (MCP)**. It serves **59 tools** backed by the *same* `MemoryEngine` the CLI uses — identical backend, queue, providers, residency, encryption, and authorization enforcement. The console script `mneme-mcp` (declared in `pyproject.toml` `[project.scripts]` → `mnemosyne.mcp_server:main`) is a thin **transport + auth runtime**: the 59 tool *definitions* (names, descriptions, argument lists) live in `src/mnemosyne/mcp_tools.py` (the `TOOL_SPEC` list), which `mcp_server.py` imports and wraps into strict MCP `inputSchema` objects via `_to_mcp_tool_spec()` — adding the `type: "object"` envelope and `additionalProperties: false` that the schemas later emphasize.
 
 > Install the MCP extra: `python -m pip install -e '.[mcp]'`. The optional `mcp` dependency (`mcp>=1.28,<2`) is only needed for the **official-SDK** transports; the deterministic stdio shim and the hosted-HTTP JSON-RPC transport work without it.
 
@@ -126,9 +126,9 @@ Beyond `--session-secret` (`MNEMOSYNE_MCP_SESSION_SECRET`), session HMAC custody
 
 `ok`, `server` (`"mnemosyne-memory"`), `protocolVersion`, `transport`, `rpc_path`, `session_exchange_path`, `backend`, `stateless`, `auth_token_required`, `session_required`, `session_exchange_configured`, `session_exchange_jwks_cache_ttl_seconds`, `session_exchange_refresh_on_unknown_kid`, `session_exchange_authz_policy_configured`, `tls_enabled`, `tls_client_cert_required`.
 
-## The 48 tools
+## The 59 tools
 
-Backed 1:1 by engine operations (same semantics as the CLI). The grouping below is **editorial/thematic** and may differ from the literal `TOOL_SPEC` array order in `mcp_tools.py`; the sub-counts sum to 48.
+Backed 1:1 by engine operations (same semantics as the CLI). The grouping below is **editorial/thematic** and may differ from the literal `TOOL_SPEC` array order in `mcp_tools.py`; the sub-counts sum to 59.
 
 | Group (count) | Tools |
 |---|---|
@@ -136,7 +136,9 @@ Backed 1:1 by engine operations (same semantics as the CLI). The grouping below 
 | **Retrieve & inspect** (5) | `search` · `deep_search` · `get` · `explain` · `export` |
 | **Correction & belief** (5) | `propose` · `confirm` · `correct` · `supersede` · `forget` |
 | **Branching & residency** (4) | `residency_policy` · `branch` · `merge` · `discard` |
-| **User profile** (6) | `profile_add` · `profile_context` · `profile_get_relevant` · `profile_record_explicit` · `profile_propose_inference` · `profile_correct` |
+| **Working memory** (4) | `working_seed` · `working_query` · `working_promote` · `working_expire` |
+| **Prospective memory** (5) | `schedule_intention` · `update_intention` · `cancel_intention` · `evaluate_intentions` · `list_intentions` |
+| **User profile** (8) | `profile_add` · `profile_context` · `profile_get_relevant` · `profile_record_explicit` · `profile_propose_inference` · `profile_correct` · `profile_record_mistake` · `profile_retire_support_strategy` |
 | **Prefetch** (1) | `prefetch` |
 | **Graph** (4) | `graph_neighbors` · `graph_query` · `graph_timeline` · `graph_as_of` |
 | **Learning — trajectories** (3) | `trajectory_log` · `trajectory_record` · `trajectory_attribute` |
@@ -144,7 +146,7 @@ Backed 1:1 by engine operations (same semantics as the CLI). The grouping below 
 | **Outcome** (1) | `outcome_evaluate` |
 | **Parametric tier** (3) | `parametric_propose` · `parametric_evaluate` · `parametric_rollback` |
 
-> Tool input schemas are **strict** (`additionalProperties: false`) — malformed arguments are rejected, not coerced. Read-only tools (`search`, `get`, `explain`, graph/profile reads) are safe to call freely; write / learning / parametric tools are gated by `role` + `source_trust_tier`.
+> Tool input schemas are **strict** (`additionalProperties: false`) — malformed arguments are rejected, not coerced. Read-only tools (`search`, `get`, `explain`, graph/profile reads) are safe to call freely; write / learning / parametric tools are gated by `role` + `source_trust_tier`. The **working-** and **prospective-memory** tools are session-authenticated (fail closed on the trust ceiling and write-taint), intention cancellation is owner-bound, and `working_promote` runs the same protected-regression `PromotionGate` as consolidation. `evaluate_intentions` is the MCP wrapper over the engine method `evaluate_due_intentions`.
 
 ## Hosted-deployment validation
 

@@ -4,7 +4,7 @@ The **engine core** is the substitutable runtime that every other subsystem — 
 
 ## The `MemoryEngine` contract
 
-`engine.py` defines `MemoryEngine` as a **`typing.Protocol`** (a structural interface, not a base class). It is decorated `@runtime_checkable`, so callers can assert substitutability with `isinstance(engine, MemoryEngine)` in addition to static type-checking. Method bodies raise `NotImplementedError` — the protocol is never instantiated directly. Two implementations satisfy it:
+`engine.py` defines `MemoryEngine` as a **`typing.Protocol`** (a structural interface, not a base class). It is decorated `@runtime_checkable`, so callers can assert substitutability with `isinstance(engine, MemoryEngine)` in addition to static type-checking. Method bodies raise `NotImplementedError` — the protocol is never instantiated directly. **Three** implementations satisfy it — the two compared in detail below, plus the per-tenant single-file `SqliteEngine` (`sqlite_engine.py`; FTS5, `as_of()`, and the prospective/working-memory planes) that the shared-contract parity fixture also covers:
 
 | | `LocalMemoryEngine` (`engine.py`) | `PostgresEngine` (`postgres_engine.py`) |
 |---|---|---|
@@ -15,11 +15,11 @@ The **engine core** is the substitutable runtime that every other subsystem — 
 | **Use** | Dev, tests, offline, CI | Production, multi-tenant |
 | **Selected by** | default | `--backend postgres` + `MNEMOSYNE_POSTGRES_DSN` |
 
-Both are **interchangeable behind the protocol**. **Parity tests** (`tests/test_parity_*.py`, `tests/test_shared_engine_contract.py`, `tests/test_engine_contract.py`) assert the two backends are **behaviorally / contract-equivalent**, so you can develop against `local` and deploy on `postgres` with confidence.
+Both are **interchangeable behind the protocol**. **Parity tests** (`tests/test_parity_*.py`, `tests/test_shared_engine_contract.py`, `tests/test_engine_contract.py`) assert the backends are **behaviorally / contract-equivalent**, so you can develop against `local` and deploy on `postgres` with confidence. The shared-contract fixture runs every case against all three engines (`@pytest.fixture(params=["local", "postgres", "sqlite"])`), so `SqliteEngine` is held to the same contract.
 
 ### Protocol methods
 
-These are the actual members of the `MemoryEngine` Protocol, implemented by both backends:
+These are the actual members of the `MemoryEngine` Protocol, implemented across every backend that satisfies the protocol:
 
 | Method | Purpose |
 |---|---|
@@ -40,8 +40,22 @@ These are the actual members of the `MemoryEngine` Protocol, implemented by both
 | `export_tenant(tenant_id)` | Full tenant export (audit / portability) |
 | `branch(name, frm="main", kind="scratch", tenant_id=None)` / `merge(frm, into="main", tenant_id=None)` / `discard(branch, tenant_id=None)` | Branch lifecycle (`merge` → `MergeReport`) |
 | `set_calibration(calibration)` | Install a `CalibrationSet` |
+| `schedule_intention(intention)` | Prospective memory: schedule a canonical `status="scheduled"` `Intention` (non-empty, unique, live `evidence_ids`) → intention id |
+| `update_intention(tenant_id, intention_id, *, user_id, agent_id, session_id, due_at=None, action=None, recurrence_policy=None)` | Mutate a scheduled intention (owner- and session-bound) → `Intention` |
+| `cancel_intention(tenant_id, intention_id, *, cancelled_by, session_id)` | Owner-bound cancellation of a scheduled intention |
+| `evaluate_due_intentions(tenant_id, *, evaluated_at, trigger_context, operating_point)` | Fire due intentions at a caller-supplied precision/recall `operating_point`, in deterministic `(due_at, intention_id)` order → `list[Intention]` |
+| `list_intentions(tenant_id)` | List a tenant's intentions → `list[Intention]` |
+| `put_working(...)` / `get_working(...)` / `list_working(...)` / `expire_working(...)` | Working memory: tenant/session/item-scoped short-TTL store with deterministic expiry (never implicitly promoted) |
 
 > **Note:** `as_of` is a *valid-time* lookup keyed on `(subject, predicate, t)` (it filters `valid_from`/`valid_to`), not a generic snapshot. Full transaction-time bitemporality is partial — see **[[Roadmap and Status]]**.
+
+### Prospective- and working-memory contract
+
+The protocol's two newest Layer-1 primitives (`docs/ENGINE-CONTRACT.md` (k) and (l)) are a **prospective-memory** plane (scheduled *intentions*) and a **working-memory** plane (short-TTL session context), implemented with parity across all three engines.
+
+**Prospective memory.** `schedule_intention` accepts only a canonical `status="scheduled"` `Intention` whose `evidence_ids` are non-empty, unique, and resolve to live evidence; an optional `session_id` binds the intention to a session, and `update_intention` / `cancel_intention` are owner- and session-bound (a mismatched session token raises `PermissionError`). `evaluate_due_intentions` requires an explicit `ProspectiveOperatingPoint` (a caller-supplied precision/recall point — there is **no** silent default) and fires due intentions in deterministic `(due_at, intention_id)` order; each firing is a single transaction that transitions the intention, appends a provenance-linked audit event, and writes an idempotent firing receipt (`intention_firing_receipts` / `_v2`). Five trigger types are supported: `exact_time`, `time_window`, `event`, `condition`, `dependency_completion`. The `Intention` dataclass, its trigger constants, `ProspectiveOperatingPoint`, and `TriggerEvaluationContext` are all defined in `engine.py` and shared by every engine. The engine method is `evaluate_due_intentions`; the **MCP tool** that wraps it is named `evaluate_intentions`.
+
+**Working memory.** A `WorkingMemoryItem` is tenant-, session-, and item-scoped, must cite live evidence for the same tenant/user/session, and carries a TTL in `(0, 24 h]`. `get_working` / `list_working` expose active items over the half-open window `created_at <= as_of < expires_at` and never cross a tenant or session boundary; `expire_working` deterministically retires items whose `expires_at <= expired_at` and records an audit receipt. Working content stays **outside** the durable evidence ledger and is **never promoted implicitly** — explicit promotion is an app-side `PromotionGate` operation (MCP `working_promote` / CLI `working-promote`) that requires consolidator or operator authority and explicit regression cases, retaining durable state only when the gate passes and leaving the source working item unmodified.
 
 ### Module-level helpers (not engine methods)
 

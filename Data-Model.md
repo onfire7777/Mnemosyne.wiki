@@ -1,6 +1,6 @@
 # Data Model
 
-The canonical schema lives in [`sql/schema.sql`](https://github.com/onfire7777/Mnemosyne/blob/main/sql/schema.sql). It defines **24 tables** plus the `mnemosyne_current_tenant()` function and is enforced per tenant by **Row-Level Security**. The dev compose image is `pgvector/pgvector:pg16`, but `postgres_engine.py` pins no server version, so the engine targets **PostgreSQL with `pgvector`** rather than a specific major. This page is the authoritative reference for every table, column, index, and access control; where the in-memory `local` backend differs from Postgres, those differences are called out explicitly.
+The canonical schema lives in [`sql/schema.sql`](https://github.com/onfire7777/Mnemosyne/blob/main/sql/schema.sql). It defines **28 tables** plus the `mnemosyne_current_tenant()` function and is enforced per tenant by **Row-Level Security**. The dev compose image is `pgvector/pgvector:pg16`, but `postgres_engine.py` pins no server version, so the engine targets **PostgreSQL with `pgvector`** rather than a specific major. This page is the authoritative reference for every table, column, index, and access control; where the in-memory `local` backend differs from Postgres, those differences are called out explicitly.
 
 > **How it loads.** `docker-compose.yml` runs the `pgvector/pgvector:pg16` image and bind-mounts `./sql/schema.sql` to `/docker-entrypoint-initdb.d/001-schema.sql:ro`. The PostgreSQL entrypoint executes everything in that directory **once, only on an empty data volume** (first container start). Re-running against a populated volume is a no-op; the schema is otherwise idempotent (`CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`) so it can also be applied to a live database to bring it up to the canonical structure.
 
@@ -13,13 +13,14 @@ CREATE EXTENSION IF NOT EXISTS vector;     -- pgvector: VECTOR(1024) columns + H
 
 ## Table inventory
 
-The 24 tables group into five tiers. The ER diagram and detailed catalogue below cover the **core projection tables**; the remaining infrastructure and calibration tables are documented in [Infrastructure & calibration tables](#infrastructure--calibration-tables).
+The 28 tables group into six tiers. The ER diagram and detailed catalogue below cover the **core projection tables**; the remaining infrastructure, calibration, and memory-plane tables are documented in [Prospective & working-memory tables](#prospective--working-memory-tables) and [Infrastructure & calibration tables](#infrastructure--calibration-tables).
 
 | Tier | Tables |
 |---|---|
 | Tenancy & ledger | `tenants`, `branches`, `evidence` |
 | Beliefs & graph | `assertions`, `justifications`, `relations`, `graph_ppr_cache`, `contradictions`, `entities`, `entity_aliases` |
 | Derived memory | `preferences`, `procedures`, `lessons`, `trajectories`, `user_latent`, `resources` |
+| Working & prospective memory | `working_memory`, `intentions`, `intention_firing_receipts`, `intention_firing_receipts_v2` |
 | Calibration & eval | `self_model`, `eval_cases`, `conformal_calibration` |
 | Runtime & audit | `runtime_jobs`, `runtime_state`, `audit_log`, `merges`, `deletion_log` |
 
@@ -295,6 +296,58 @@ Extracted rules / generalizations. **No bitemporal columns** — lessons do not 
 
 `user_latent` is the compressed user-model embedding: PK `(tenant_id, user_id)`, `embedding VECTOR(1024)`, `summary`, `updated_at`.
 
+## Prospective & working-memory tables
+
+Two authenticated short-horizon memory planes — merged across the **Local, Postgres, and Sqlite** engines behind the shared `MemoryEngine` contract — add four tables. See [[Engine Internals]] and [[Memory Pipelines]] for the contract and routing.
+
+### intentions
+Prospective-memory records: scheduled, session-bound, recurring **intentions** that fire when their trigger is due. PK `(tenant_id, intention_id)`.
+
+| Column | Type | Notes |
+|---|---|---|
+| `tenant_id` | UUID | FK→`tenants ON DELETE CASCADE`; part of PK |
+| `intention_id` | TEXT | part of PK |
+| `user_id` / `external_user_id` | UUID / TEXT | owning principal |
+| `agent_id` | TEXT | scheduling agent |
+| `trigger_type` | TEXT | `CHECK IN ('exact_time','time_window','event','condition','dependency_completion')` |
+| `trigger_expression` | JSONB | NOT NULL — the trigger definition |
+| `action` | JSONB | `DEFAULT '{}'` — the fired action payload |
+| `due_at` | TIMESTAMPTZ | NOT NULL — firing deadline / watermark |
+| `status` | TEXT | `DEFAULT 'scheduled'`, `CHECK IN ('scheduled','cancelled','fired')` |
+| `priority` | TEXT | `DEFAULT 'normal'` |
+| `dependencies` | TEXT[] | `DEFAULT '{}'` — dependency-completion inputs |
+| `reschedule_history` | JSONB | `DEFAULT '[]'` |
+| `cancellation_state` | JSONB | nullable — owner-bound cancellation record |
+| `evidence_ids` | BYTEA[] | `DEFAULT '{}'` — must be non-empty, unique, and live to schedule |
+| `session_id` | TEXT | nullable — binds the intention to a session |
+| `recurrence_policy` | JSONB | `DEFAULT '{"type":"none"}'` |
+| `recurrence_state` | JSONB | `DEFAULT '{"occurrence":0}'` — occurrence watermark |
+| `created_at` | TIMESTAMPTZ | `DEFAULT now()` |
+
+Firing is idempotent per occurrence: **`intention_firing_receipts`** (PK `(tenant_id, intention_id, operation)`, `operation CHECK = 'fire'`) and the occurrence-aware **`intention_firing_receipts_v2`** (PK adds `occurrence INTEGER CHECK >= 0`) each persist a `canonical_event_id`, so a re-evaluated intention never double-fires.
+
+### working_memory
+Tenant/session/item-scoped **short-TTL** store for in-flight task context. PK `(tenant_id, session_id, item_id)`.
+
+| Column | Type | Notes |
+|---|---|---|
+| `tenant_id` | UUID | FK→`tenants ON DELETE CASCADE`; part of PK |
+| `session_id` / `external_session_id` | UUID / TEXT | session scope; `session_id` part of PK |
+| `item_id` | TEXT | part of PK |
+| `user_id` / `external_user_id` / `agent_id` | UUID / TEXT / TEXT | owning principal |
+| `kind` / `task_id` | TEXT | classification + task binding |
+| `content` | TEXT | NOT NULL — the working payload |
+| `created_at` / `expires_at` | TIMESTAMPTZ | NOT NULL; `CHECK (expires_at > created_at)` and `CHECK (expires_at <= created_at + interval '24 hours')` — TTL in `(0, 24 h]` |
+| `trust_tier` | SMALLINT | `DEFAULT 0`, `CHECK 0..5` |
+| `capability_tags` | TEXT[] | `DEFAULT '{}'` |
+| `sensitivity` | SMALLINT | `DEFAULT 0`, `CHECK >= 0` |
+| `status` | TEXT | `DEFAULT 'active'`, `CHECK IN ('active','expired')` |
+| `expired_at` | TIMESTAMPTZ | nullable — set on deterministic expiry |
+| `evidence_ids` | BYTEA[] | `DEFAULT '{}'` — active items must cite live evidence (`cardinality > 0`) |
+| `access_policy` / `metadata` | JSONB | `DEFAULT '{}'`, each `CHECK jsonb_typeof = 'object'` |
+
+A lifecycle CHECK ties the two states together: `active` items must have `expired_at IS NULL` and at least one evidence id, while `expired` items must carry an `expired_at`. Working content is **never** promoted to durable memory implicitly — only an explicit `PromotionGate` (`working_promote`) can do so.
+
 ## Infrastructure & calibration tables
 
 | Table | PK | Key columns | Purpose |
@@ -367,8 +420,10 @@ Reads are gated by the **engine read path** (read-side confidentiality): it filt
 ### Erasure (right-to-be-forgotten)
 `evidence.erased` is a **tombstone marker**: the row stays for ledger integrity, but its content is treated as unavailable and a re-append of the same CID is blocked rather than replayed. `privacy.py` classifies erasure into exactly two modes via the `ErasureMode` enum — **`TOMBSTONE_RECOMPUTE`** (default) and **`HARD_DELETE_LEGAL`** (`classify_privacy(..., legal_erasure=True)`). The actual crypto-shred mechanics live in the object-key/storage layer (`storage.shred()` returns a `crypto_shredded` flag) and the `deletion_log` table records propagation, not `privacy.py`. See [[Security Privacy and Provenance]].
 
+**Signed deletion manifest.** Hard-delete and erasure also emit a signed **deletion manifest** — a JSON document under the versioned schema **`mnemosyne.deletion_manifest.v1`** (`src/mnemosyne/deletion_manifest.py`), *not* a table. It enumerates every custody **surface** that must be swept (e.g. `postgres`, `sqlite`, `object_storage`, `lexical_index`, `intentions`, `journal`, `queue`, `backups`, `kms`, `manifest_store`, `cache:*`, …) with per-surface verification state, plus a `policy` (`required_surfaces`), a `fence` (generation / ledger position), and a `summary` (expected / visited / verified / failed / complete). Verification is **fail-closed**: the verifier signs the manifest and refuses to report completion unless every declared required surface is verified swept, and it echoes only vocabulary field names in errors so custody data never leaks. The resumable saga and receipts live in `deletion.py` (`DeletionCoordinator` + resumable `SQLiteDeletionLedger`). See [[Security Privacy and Provenance]].
+
 ### Row-Level Security
-Every **tenant-scoped** table (all 23 tables other than the `tenants` registry itself (which has no `tenant_id` column and therefore no RLS)) runs **both** `ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY`, so the policy applies even to the **table owner** (not just non-owner roles). The standard policy is:
+Every **tenant-scoped** table (all 27 tables other than the `tenants` registry itself (which has no `tenant_id` column and therefore no RLS)) runs **both** `ENABLE ROW LEVEL SECURITY` and `FORCE ROW LEVEL SECURITY`, so the policy applies even to the **table owner** (not just non-owner roles). The standard policy is:
 
 ```sql
 USING      (tenant_id = mnemosyne_current_tenant())   -- reads

@@ -201,6 +201,22 @@ python -m mnemosyne.cli explain     --tenant tenant-a --query "..."   # + proven
 
 ---
 
+## Working- and prospective-memory planes
+
+Alongside the retrospective evidence → projection store, two authenticated short-horizon planes ride the same engine. Both are implemented across the **Local, Postgres, and Sqlite** engines under the shared-contract parity suite. Neither plane writes durable semantic memory implicitly.
+
+### Working memory — a distinct retrieval route
+
+`put_working` / `get_working` / `list_working` / `expire_working` back a tenant/session/item-scoped store (`working_memory` table) for **in-flight task context**. Items must cite live evidence and carry a TTL in `(0, 24 h]`; reads expose only active items over the half-open window `created_at <= as_of < expires_at`. Working memory is a **distinct retrieval route** (recency + task-relevance weighted) and is included in the **evidence-budget optimizer**, so in-flight context competes for the same token budget as durable hits. It is **never auto-promoted** to semantic memory: durable promotion happens only through an explicit `PromotionGate` decision (MCP `working_promote` / CLI `working-promote`), which runs the same protected-regression check as consolidation and leaves the source working item unmodified. Expiry (`expire_working`) is deterministic and audited.
+
+### Prospective memory — the intention-firing loop
+
+`schedule_intention` / `update_intention` / `cancel_intention` / `evaluate_due_intentions` / `list_intentions` back a plane of session-bound, recurring **intentions** (`intentions` table). Each intention names one of five trigger types — `exact_time`, `time_window`, `event`, `condition`, `dependency_completion` — plus a `recurrence_policy`. `evaluate_due_intentions` is the firing loop: it runs at a caller-supplied precision/recall operating point (`ProspectiveOperatingPoint` — no silent default) and fires due intentions in deterministic `(due_at, intention_id)` order, each in a single transaction that transitions the intention, appends a **provenance-linked** audit event, and writes an idempotent firing receipt. Scheduling is **session-authenticated** and fails closed on the trust ceiling and write-taint; cancellation is **owner-bound**.
+
+The CLI surfaces these as `working-seed` / `working-query` / `working-promote` / `working-expire` and `intention-schedule` / `intention-update` / `intention-cancel` / `intention-evaluate` / `intention-list`; the MCP tools are `working_seed` / `working_query` / `working_promote` / `working_expire` and `schedule_intention` / `update_intention` / `cancel_intention` / `evaluate_intentions` / `list_intentions`. See [[CLI Reference]], [[MCP Server and Tools]], and [[Engine Internals]].
+
+---
+
 ## Anticipatory prefetch
 
 `prefetch.py` (`AnticipatoryPrefetcher`) warms retrieval contexts for likely-next queries **without writing durable memory**, gated by a `PredictabilityGate` (`min_probability = 0.65`, `max_candidates = 5`) that selects only the top-probability candidates so it never thrashes. Invoke via `prefetch` (CLI/MCP).

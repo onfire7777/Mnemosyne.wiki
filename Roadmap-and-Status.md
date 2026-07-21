@@ -2,6 +2,51 @@
 
 Where Mnemosyne stands against its v2 build blueprint, what is provably done, and the exact evidence that flipped the Tier-B rows to `Done`. As of the current `main`: **strict Tier-B production evidence is attested**, **6/6 headline SLOs are proven**, and **all 7 §31 invariant rails are enforced in `src/`**. The retained `capture-bc10` bundle passed `deployment-soak`, `release-audit`, and offline `production-evidence-verify` against the out-of-band fingerprint record.
 
+## Current milestone: v2.0 — Public Benchmark and Memory Leadership
+
+The Tier-B production-evidence attestation documented on the rest of this page closed the **v1.0** blueprint and remains the controlling v1.0 evidence. Active work is now the **v2.0** milestone, *Public Benchmark and Memory Leadership* (`.planning/ROADMAP.md`, `.planning/STATE.md`), which is **executing** at **Phase 12 of 16**. No v2.0 public or headline benchmark number is claimed here: the phases below are governance/harness scaffolding and internal development-split measurement only.
+
+### v2.0 phases (10–16)
+
+| Phase | Title | Scope | Status |
+|---|---|---|---|
+| **10** | Public Harness and Neutral Governance Foundation | Build M1.1 and L0 **without publishing a number** | Completed 2026-07-10 |
+| **11** | Deterministic Public Retrieval Tracks | LongMemEval retrieval plus HippoRAG multi-hop deterministic measurement | Completed 2026-07-11 |
+| **12** | Grounded Multi-Hop Answer Synthesis | Close Plan A S1 under public and private regression gates | In progress |
+| **13** | External Benchmark Adapters and Scheduled CI | MemoryAgentBench, BEAM, and regression-only cadence | Planned |
+| **14** | Reproducibility Standard and Independent Reproduction | M2/M3 publication eligibility | Planned |
+| **15** | Memory Capability and Evidence Closure | Plan A S2–S5 capability, security, calibration, performance, scale, and research closure | Planned |
+| **16** | Neutral Leaderboard Build and Launch | L1–L4 after PBPP and Part I gates | Planned |
+
+### Merged since the v1.0 attestation (W2 / W3)
+
+The **W3 prospective-memory and working-memory planes** are fully merged across the **Local, Postgres, and Sqlite** engines through **PR #39** as `main@0784340` (Phase 1 hardening had landed earlier via PR #37 `7a1db210`):
+
+- **Prospective memory** exposes `schedule_intention` / `update_intention` / `cancel_intention` / `evaluate_due_intentions` / `list_intentions`. Scheduling (and working-seed writes) are **session-authenticated** and fail closed on the trust ceiling and write-taint, with **owner-bound cancellation**; every firing is audited and provenance-linked. Five trigger types are supported: `exact_time`, `time_window`, `event`, `condition`, `dependency_completion`.
+- **Working memory** exposes `put_working` / `get_working` / `list_working` / `expire_working` / `working_promote`. Items are **not auto-promoted** to semantic memory; durable promotion runs only through an explicit `PromotionGate` decision.
+
+The same merge also landed:
+
+- the **W2 D5 signed deletion manifest** (`src/mnemosyne/deletion.py` + `deletion_manifest.py`, fail-closed `mnemosyne.deletion_manifest.v1` verify contract);
+- the explicit cross-engine `assertion_id_map` branch-merge identity map; and
+- the **W3 I0R signed-session public-action evaluator** (`eval/public/action_cli.py`) that drives the development-split `pm-bench-development`, `triggerbench-development`, and `working-memory-action-development` suites. These are `publishable:false` / `pbpp_headline_eligible:false` — internal/development sanity only, so **no public or headline benchmark claim changed**.
+
+`CAP-012` and `CAP-013` are Complete and test-pinned by `tests/test_planning_traceability.py`. Column-level and contract detail: [[Data Model]], [[Engine Internals]], [[Memory Pipelines]], [[Security Privacy and Provenance]], [[Calibration and Evaluation]].
+
+### Operator-gated — not claimed complete
+
+The following remain **operator-gated** and are **not** claimed done; their evidence is measured / operator-owned work, never silently converted into a public claim:
+
+- **W1** is unchanged: `CAP-003`, `BENCH-005`, and Plan 12-04 remain **partial** behind production-Postgres parity on `postgres-recursive-ppr`, runtime readiness, and grounded-reader development QA.
+- **W4 / W5** external-adapter and compact-answering benchmark **GATEs** remain operator-gated and unchanged; the neutral-adapter suite and the compact-answering plane are **not** done.
+- Per the roadmap's **Carried Evidence Boundaries**: real provider default selection and runtime-flip evidence remain measured work; production cache and vector-backfill evidence remain operator-owned; negative/abstention caching and broader wheel adoption remain explicit work.
+
+---
+
+## v1.0 Tier-B production evidence
+
+The remainder of this page documents the **completed v1.0 Tier-B attestation** (closed 2026-07-07 by `capture-bc10`), which is the foundation the v2.0 milestone builds on.
+
 ## Authoritative sources
 
 Read these in this order; the first two are *controlling*, the last two are *historical and explicitly superseded*.

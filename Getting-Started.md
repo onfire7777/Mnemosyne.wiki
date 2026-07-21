@@ -170,7 +170,7 @@ mneme-mcp --store .mnemosyne/mcp-store.json --sdk-streamable-http \
 
 The StreamableHTTP transport serves JSON-RPC at **`/mcp`** and liveness at **`/healthz`** by default (relocatable with `--sdk-streamable-http-path` and `--sdk-streamable-health-path`). With the example above, hit `http://127.0.0.1:8765/mcp` for RPC and `http://127.0.0.1:8765/healthz` for health.
 
-`mneme-mcp` also offers a hosted HTTP JSON-RPC transport (`--http`, which adds `POST /session/exchange` alongside `/mcp` + `/healthz`) plus legacy SSE handling. Auth is via static bearer token (`--auth-token` / `MNEMOSYNE_MCP_TOKEN`) and/or signed Mnemosyne session (`--require-session`). The 48 MCP tools, all four transports, and the full auth model are in **[[MCP Server and Tools]]**.
+`mneme-mcp` also offers a hosted HTTP JSON-RPC transport (`--http`, which adds `POST /session/exchange` alongside `/mcp` + `/healthz`) plus legacy SSE handling. Auth is via static bearer token (`--auth-token` / `MNEMOSYNE_MCP_TOKEN`) and/or signed Mnemosyne session (`--require-session`). The 59 MCP tools, all four transports, and the full auth model are in **[[MCP Server and Tools]]**.
 
 ## 7. Generate an operations dashboard
 
@@ -187,7 +187,7 @@ python -m mnemosyne.cli ops-report --tenant tenant-a --dashboard-package-dir ./d
 ## Where to go next
 
 - **[[Architecture Overview]]** — how the evidence ledger, projections, and retrieval fit together.
-- **[[CLI Reference]]** — the full command surface (91 subcommands).
+- **[[CLI Reference]]** — the full command surface (119 subcommands).
 - **[[Configuration]]** — every flag, env var, and precedence rule.
 - **[[Memory Pipelines]]** — capture → consolidation → promotion flow.
 - **[[Development Guide]]** — contributor setup and the full test matrix.

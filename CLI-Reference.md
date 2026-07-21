@@ -1,6 +1,6 @@
 # CLI Reference (`mneme`)
 
-The Mnemosyne CLI exposes **91 subcommands** over the same engine the [[MCP Server and Tools|MCP server]] uses. Invoke it as `mneme <command>` (the `mneme` console script, from `[project.scripts]` → `mnemosyne.cli:main`) or as `python -m mnemosyne.cli <command>`.
+The Mnemosyne CLI exposes **119 subcommands** over the same engine the [[MCP Server and Tools|MCP server]] uses. Invoke it as `mneme <command>` (the `mneme` console script, from `[project.scripts]` → `mnemosyne.cli:main`) or as `python -m mnemosyne.cli <command>`.
 
 - **Discoverability:** `mneme tools` prints every MCP tool contract as JSON (the `TOOL_SPEC` list); `mneme <command> --help` prints a command's flags and required arguments.
 - **Output contract:** nearly every command emits a single JSON object on **stdout** (via the internal `emit(...)` helper). This is the integration surface for agents and scripts — pipe it to `jq`, never screen-scrape prose.
@@ -208,6 +208,17 @@ Required flags are highlighted per group; run `mneme <command> --help` for the a
 |---|---|
 | `profile-add` · `profile-context` · `profile-get-relevant` | Build / read the user model |
 | `profile-record-explicit` · `profile-propose-inference` · `profile-correct` | Explicit vs inferred profile updates |
+
+### Working & prospective memory
+
+The **working-memory** commands manage a tenant/session-scoped short-TTL store; the **prospective-memory** commands schedule and fire session-bound *intentions*. Scheduling and working-seed writes are session-authenticated (fail closed on the trust ceiling and write-taint); intention cancellation is owner-bound. Working items are never auto-promoted — `working-promote` runs the protected-regression `PromotionGate`. Five intention trigger types are supported: `exact_time`, `time_window`, `event`, `condition`, `dependency_completion`.
+
+| Command | Purpose |
+|---|---|
+| `working-seed` · `working-query` · `working-expire` | Put a short-TTL working item / list active items / deterministically expire items |
+| `working-promote` | Gated promotion of a working item into durable memory (runs the `PromotionGate`) |
+| `intention-schedule` · `intention-update` · `intention-cancel` | Schedule / mutate / owner-bound-cancel a prospective intention |
+| `intention-evaluate` · `intention-list` | Fire due intentions at a caller-supplied precision/recall operating point / list a tenant's intentions |
 
 ### Runtime workers & queue
 

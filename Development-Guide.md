@@ -110,11 +110,11 @@ The engine is `src/`-layout: `[tool.setuptools.packages.find] where = ["src"]`, 
 ```
 Mnemosyne/
 ├── src/mnemosyne/          # the engine (41 .py files, ~35,283 lines recursive: 40 top-level modules + providers/__init__.py)
-│   ├── cli.py              # mneme CLI (91 subcommands)
+│   ├── cli.py              # mneme CLI (119 subcommands)
 │   ├── engine.py           # MemoryEngine protocol + LocalMemoryEngine (in-memory); route() + RoutePlan
 │   ├── postgres_engine.py  # PostgresEngine (RLS, FTS, pgvector, recursive PPR, as_of)
 │   ├── mcp_server.py       # mneme-mcp entry point + transports
-│   ├── mcp_tools.py        # 48-tool MCP facade (TOOL_SPEC)
+│   ├── mcp_tools.py        # 59-tool MCP facade (TOOL_SPEC)
 │   ├── ingestion.py        # capture → evidence
 │   ├── retrieval.py        # hybrid retrieval + provider adapters
 │   ├── consolidation.py    # warm-loop consolidation worker (11 role passes)
@@ -169,7 +169,7 @@ flowchart LR
 
 `sql/schema.sql` requires extensions `pgcrypto` and `vector`. Production embeddings are `VECTOR(1024)`; the `evidence.embedding` (and `assertions.embedding`) columns get an **HNSW** index with `vector_cosine_ops`. RLS is keyed on `mnemosyne_current_tenant()` and enforced on every tenant-scoped table (the `tenants` registry has no `tenant_id` and is exempt). Tables created by the schema:
 
-`tenants`, `branches`, `evidence`, `assertions`, `justifications`, `entities`, `entity_aliases`, `relations`, `graph_ppr_cache`, `contradictions`, `procedures`, `lessons`, `preferences`, `user_latent`, `trajectories`, `self_model`, `eval_cases`, `resources`, `merges`, `deletion_log`, `conformal_calibration`, `audit_log`, `runtime_jobs`, `runtime_state` — **24 tables in total**. Full column-level detail lives in **[[Data Model]]**.
+`tenants`, `branches`, `evidence`, `assertions`, `justifications`, `entities`, `entity_aliases`, `relations`, `graph_ppr_cache`, `contradictions`, `procedures`, `lessons`, `preferences`, `user_latent`, `trajectories`, `self_model`, `eval_cases`, `resources`, `merges`, `deletion_log`, `conformal_calibration`, `audit_log`, `runtime_jobs`, `runtime_state`, `working_memory`, `intentions`, `intention_firing_receipts`, `intention_firing_receipts_v2` — **28 tables in total**. Full column-level detail lives in **[[Data Model]]**.
 
 ## Coding conventions
 

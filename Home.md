@@ -1,6 +1,6 @@
 # Mnemosyne Wiki
 
-**Mnemosyne** is a **local-first memory compiler for AI agents**. It turns a stream of raw interactions into a durable, auditable, queryable memory: a **content-addressed evidence ledger** plus **rebuildable typed projections**, with **bitemporal validity**, **branchable memory**, **hybrid retrieval** (vector + lexical + graph), **provenance and signing**, **calibrated confidence + abstention**, **capability-mediated writes**, **fidelity-tiered forgetting**, and **shadow-mode self-optimization**.
+**Mnemosyne** is a **local-first memory compiler for AI agents**. It turns a stream of raw interactions into a durable, auditable, queryable memory: a **content-addressed evidence ledger** plus **rebuildable typed projections**, with **bitemporal validity**, **branchable memory**, **hybrid retrieval** (vector + lexical + graph), **provenance and signing**, **calibrated confidence + abstention**, **capability-mediated writes**, **working- and prospective-memory planes**, **signed deletion manifests**, **fidelity-tiered forgetting**, and **shadow-mode self-optimization**.
 
 > **Local-first** means the engine runs entirely in-process with effectively **zero heavy dependencies** — the only hard runtime dependency is `cryptography` (`>=42`). PostgreSQL, an embedding/reranker service, a lexical/graph backend, an OIDC IdP (e.g. Keycloak), a KMS (e.g. Vault), and C2PA verification are *optional real-provider upgrades*. Every one of them is a **shell-free command or HTTP adapter** with a **deterministic local fallback**, so nothing external is required to get started — and adapters never accept secrets on `argv` (JSON in on stdin, JSON out on stdout).
 
@@ -24,9 +24,9 @@ These numbers are grep-derived from source at `main` and drift with the code; ea
 
 | Fact | Value | How it is computed |
 |---|---|---|
-| CLI subcommands | **91** | `grep -oE 'add_parser\("[^"]+"' src/mnemosyne/cli.py \| wc -l` |
-| MCP tools | **48** | `grep -c '"name":' src/mnemosyne/mcp_tools.py` |
-| Schema tables | **24** distinct | `grep -ioE 'create table if not exists [a-z_]+' sql/schema.sql` → 24 unique names (25 statements; `graph_ppr_cache` is declared twice) |
+| CLI subcommands | **119** | `grep -oE 'add_parser\("[^"]+"' src/mnemosyne/cli.py \| wc -l` |
+| MCP tools | **59** | `grep -c '"name":' src/mnemosyne/mcp_tools.py` |
+| Schema tables | **28** distinct | `grep -ioE 'create table if not exists [a-z_]+' sql/schema.sql` → 28 unique names (29 statements; `graph_ppr_cache` is declared twice) |
 | Consolidation passes | **11** | `DEFAULT_CONSOLIDATION_PASSES` in `consolidation.py` |
 | Background job kinds | **7** | dispatcher map in `jobs.py` |
 | Headline SLOs | **6 / 6 pass** | `docs/ROADMAP-TO-100.md`, `eval/calibration/runner.py` |
@@ -44,7 +44,7 @@ These numbers are grep-derived from source at `main` and drift with the code; ea
 | Page | What it covers |
 |---|---|
 | **[[Architecture Overview]]** | System context, layered component map, the engine ⟷ adapter ⟷ provider model, with diagrams |
-| **[[Data Model]]** | The canonical PostgreSQL schema — **24 tables**, ER diagram, RLS, bitemporal validity, pgvector |
+| **[[Data Model]]** | The canonical PostgreSQL schema — **28 tables**, ER diagram, RLS, bitemporal validity, pgvector, working/prospective-memory planes |
 | **[[Memory Pipelines]]** | Write/ingest path, read/retrieve path, the **11-pass consolidation loop** (order is load-bearing) |
 | **[[Engine Internals]]** | `MemoryEngine` protocol, `LocalMemoryEngine` vs `PostgresEngine`, retrieval, belief revision, `route()`, graph/PPR |
 | **[[Security Privacy and Provenance]]** | Trust tiers and roles, the capability write-gate + read-path confidentiality, OIDC, Vault KMS, C2PA, erasure, residency |
@@ -55,8 +55,8 @@ These numbers are grep-derived from source at `main` and drift with the code; ea
 
 | Page | What it covers |
 |---|---|
-| **[[CLI Reference]]** | The `mneme` command surface (91 subcommands), grouped by function |
-| **[[MCP Server and Tools]]** | `mneme-mcp` transports, the 48 tools, bearer + signed-session + OIDC auth |
+| **[[CLI Reference]]** | The `mneme` command surface (119 subcommands), grouped by function |
+| **[[MCP Server and Tools]]** | `mneme-mcp` transports, the 59 tools, bearer + signed-session + OIDC auth |
 | **[[Configuration]]** | Every `MNEMOSYNE_*` env var and CLI flag, grouped; config-drift checks |
 | **[[Deployment and Infrastructure]]** | Docker Compose topology, Keycloak/Vault/C2PA setup, embedding service, ops-evidence checks |
 | **[[Development Guide]]** | Repo layout, dev setup, the test suite, CI, parity tests, conventions, contributing |
@@ -117,6 +117,16 @@ Demotion proceeds monotonically along: **VERBATIM → EXTRACTIVE_SUMMARY → ABS
 
 Mnemosyne runs work through a **durable job queue** (`queue.py`) with the lifecycle **`queued → running → {complete | retry | dead}`**. The dispatcher (`jobs.py`) handles **7 job kinds**: `consolidate_evidence`, `calibrate`, `lifecycle_sweep`, `eval_suite`, `observability_snapshot`, `media_extract`, and `projection_recompute`. Jobs are tenant-scoped and can run on a durable Postgres queue under a bounded, fail-closed `worker-run`. See **[[Background Jobs and Lifecycle]]**.
 
+### Working, prospective, and deletion planes
+
+Beyond the retrospective projection store, Mnemosyne carries two authenticated short-horizon memory planes and a signed teardown path — all three implemented across the Local, Postgres, and Sqlite engines behind the shared `MemoryEngine` contract:
+
+- **Working-memory plane** — a tenant/session-scoped, short-TTL store (`working_memory` table) for in-flight task context. Items must cite live evidence and expire deterministically within a `(0, 24h]` TTL. They are **never auto-promoted** to semantic memory; durable promotion happens only through an explicit `PromotionGate` (`working_promote`), which runs the same regression check as consolidation. Working memory is a distinct retrieval route and is included in the evidence-budget optimizer.
+- **Prospective-memory plane** — session-bound, recurring **intentions** (`intentions` table) that fire when their trigger is due. Five trigger types are supported (`exact_time`, `time_window`, `event`, `condition`, `dependency_completion`); scheduling is session-authenticated, cancellation is owner-bound, and evaluation runs at a caller-supplied precision/recall operating point in deterministic order. Every firing is audited and provenance-linked.
+- **Signed deletion manifest** — hard-delete and erasure run through a resumable, receipted ledger (`deletion.py`) and a **fail-closed** semantic verifier (`deletion_manifest.py`, schema `mnemosyne.deletion_manifest.v1`) that signs the manifest and refuses to report completion unless every declared custody surface is verified swept.
+
+See **[[Engine Internals]]**, **[[Data Model]]**, **[[Memory Pipelines]]**, and **[[Security Privacy and Provenance]]**.
+
 ### Security: roles, trust tiers, and the §31 rails
 
 - **Roles** (`security.py` `WriteRole`; OIDC authz policy → Mnemosyne role): `reader`, `agent`, `consolidator`, `operator`. Each role has a read **sensitivity ceiling**; writes to policy/system-prompt/safety-rail sinks require **operator** authority. Sensitivity is a plain `SMALLINT` (default 0); the read ceiling defaults to `max_sensitivity=3`.
@@ -138,7 +148,7 @@ The read path enforces confidentiality directly: it applies `policy.max_sensitiv
 
 ### MCP transports (operability)
 
-`mneme-mcp` exposes the 48 tools over multiple transports:
+`mneme-mcp` exposes the 59 tools over multiple transports:
 
 | Transport | Flag | Endpoints / notes |
 |---|---|---|
