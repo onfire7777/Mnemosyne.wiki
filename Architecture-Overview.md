@@ -37,6 +37,8 @@ flowchart TB
 
 Every external service is **optional** and has a deterministic local fallback. Embedding and reranking are **in-process provider adapters by default** (`HashingEmbeddingProvider` / `LocalSimilarityReranker`), so nothing but Python is required. When real dense embeddings are wanted, `HttpEmbeddingProvider` / `HttpReranker` point at the optional standalone `services/embedding` HTTP microservice (BGE + cross-encoder, serves `/embed` · `/rerank` · `/health` on port **8000**) — it is not bundled into the core process and is run separately. With nothing but Python installed, the graph collapses to `CLI/MCP → Engine (local, BLAKE2b-hashing-embed fallback)` and still works end-to-end.
 
+A second standalone service, `services/answering-ort`, is the **W5 compact-answering** sidecar — a Rust ONNX (`ort`) service intended for future embed / rerank / grounded-read inference over a compact (~8 GiB) model. It currently ships as a **bounded, local-only skeleton that fails closed with `runtime_unavailable`** (no ONNX model is loaded), is **custody/identity-gated** (its production custody identity is loaded from the `ANSWERING_ORT_CUSTODY_*` environment fields), and is **not** wired into the core read path. It is a transport/protocol/resource-configuration placeholder, not a working answerer.
+
 ## Layered component map
 
 ```mermaid
@@ -297,7 +299,7 @@ flowchart LR
     APP -. "verify" .-> C2["c2patool (profile: c2pa)"]
 ```
 
-`docker-compose.yml` brings up Postgres (host `54329` → container `5432`, image `pgvector/pgvector:pg16`). `infra/docker-compose.providers.yml` brings up Keycloak (host `8089` → `8080`, `keycloak:25.0`), Vault (host **`8211`** → container `8200`, `hashicorp/vault:1.17`; `8200` is only `VAULT_DEV_LISTEN_ADDRESS`), and the optional C2PA builder (`profiles: [c2pa]`). Provider ports are deliberately offset from defaults — reach Vault on `:8211`, not `:8200`. The standalone embedding/reranker service (`services/embedding`, port `8000`) is optional, has its own Dockerfile, and is started separately when `HttpEmbeddingProvider` / `HttpReranker` are configured. See [[Deployment and Infrastructure]].
+`docker-compose.yml` brings up Postgres (host `54329` → container `5432`, image `pgvector/pgvector:pg16`). `infra/docker-compose.providers.yml` brings up Keycloak (host `8089` → `8080`, `keycloak:25.0`), Vault (host **`8211`** → container `8200`, `hashicorp/vault:1.17`; `8200` is only `VAULT_DEV_LISTEN_ADDRESS`), and the optional C2PA builder (`profiles: [c2pa]`). Provider ports are deliberately offset from defaults — reach Vault on `:8211`, not `:8200`. The standalone embedding/reranker service (`services/embedding`, port `8000`) is optional, has its own Dockerfile, and is started separately when `HttpEmbeddingProvider` / `HttpReranker` are configured. A second standalone service, `services/answering-ort` (Rust ONNX/`ort` W5 compact-answering sidecar, loopback default `127.0.0.1:9294`), is likewise run separately — it is currently a fail-closed, custody-gated skeleton that returns `runtime_unavailable` until a model is loaded, and has no docker-compose entry. See [[Deployment and Infrastructure]].
 
 ## Related pages
 

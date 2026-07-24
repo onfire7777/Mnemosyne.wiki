@@ -38,7 +38,7 @@ The same merge also landed:
 The following remain **operator-gated** and are **not** claimed done; their evidence is measured / operator-owned work, never silently converted into a public claim:
 
 - **W1** is unchanged: `CAP-003`, `BENCH-005`, and Plan 12-04 remain **partial** behind production-Postgres parity on `postgres-recursive-ppr`, runtime readiness, and grounded-reader development QA.
-- **W4 / W5** external-adapter and compact-answering benchmark **GATEs** remain operator-gated and unchanged; the neutral-adapter suite and the compact-answering plane are **not** done.
+- **W4 / W5** external-adapter and compact-answering benchmark **GATEs** remain operator-gated and unchanged; the neutral-adapter suite and the compact-answering plane are **not** done. The W5 compact-answering sidecar skeleton `services/answering-ort` — a Rust ONNX (`ort`) service, custody/identity-gated (custody identity loaded from `ANSWERING_ORT_CUSTODY_*` env) — **landed on `main` 2026-07-23 via PR #42 (`074c101`) and PR #43 (`bd48b3e`)**, but it is a bounded, local-only skeleton that **fails closed with `runtime_unavailable`**: no model is loaded and no answering capability is claimed.
 - Per the roadmap's **Carried Evidence Boundaries**: real provider default selection and runtime-flip evidence remain measured work; production cache and vector-backfill evidence remain operator-owned; negative/abstention caching and broader wheel adoption remain explicit work.
 
 ---

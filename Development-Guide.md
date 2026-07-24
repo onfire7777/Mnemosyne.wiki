@@ -135,6 +135,7 @@ Mnemosyne/
 │   └── providers/__init__.py   # pluggable adapter registry
 ├── sql/schema.sql          # canonical Postgres schema (pgcrypto + vector)
 ├── services/embedding/     # standalone embedding+reranker HTTP service (the only Torch user)
+├── services/answering-ort/ # W5 compact-answering ONNX (ort) sidecar — fail-closed skeleton (Rust)
 ├── infra/                  # Keycloak / Vault / C2PA + infra/scripts/ setup & evidence capture
 ├── eval/                   # evaluation harness, SLO datasets, calibration
 ├── config/drift-baseline.toml   # declared config baseline (drift snapshot)
