@@ -4,7 +4,7 @@ Where Mnemosyne stands against its v2 build blueprint, what is provably done, an
 
 ## Current milestone: v2.0 — Public Benchmark and Memory Leadership
 
-The Tier-B production-evidence attestation documented on the rest of this page closed the **v1.0** blueprint and remains the controlling v1.0 evidence. Active work is now the **v2.0** milestone, *Public Benchmark and Memory Leadership* (`.planning/ROADMAP.md`, `.planning/STATE.md`), which is **executing** at **Phase 12 of 16**. No v2.0 public or headline benchmark number is claimed here: the phases below are governance/harness scaffolding and internal development-split measurement only.
+The Tier-B production-evidence attestation documented on the rest of this page closed the **v1.0** blueprint and remains the controlling v1.0 evidence. Active work is now the **v2.0** milestone, *Public Benchmark and Memory Leadership* (`.planning/ROADMAP.md`, `.planning/STATE.md`). Phase 12 remains open on operator measurement; six Phase 16 source-preparation packages are also merged in parallel through PR #72 (`main@b9c475ad`). No v2.0 public or headline benchmark number is claimed here.
 
 ### v2.0 phases (10–16)
 
@@ -16,7 +16,7 @@ The Tier-B production-evidence attestation documented on the rest of this page c
 | **13** | External Benchmark Adapters and Scheduled CI | MemoryAgentBench, BEAM, and regression-only cadence | Planned |
 | **14** | Reproducibility Standard and Independent Reproduction | M2/M3 publication eligibility | Planned |
 | **15** | Memory Capability and Evidence Closure | Plan A S2–S5 capability, security, calibration, performance, scale, and research closure | Planned |
-| **16** | Neutral Leaderboard Build and Launch | L1–L4 after PBPP and Part I gates | Planned |
+| **16** | Neutral Leaderboard Build and Launch | L1–L4 after PBPP and Part I gates | Source packages complete; launch gated |
 
 ### Merged since the v1.0 attestation (W2 / W3)
 
@@ -33,12 +33,26 @@ The same merge also landed:
 
 `CAP-012` and `CAP-013` are Complete and test-pinned by `tests/test_planning_traceability.py`. Column-level and contract detail: [[Data Model]], [[Engine Internals]], [[Memory Pipelines]], [[Security Privacy and Provenance]], [[Calibration and Evaluation]].
 
+### Phase 16 source preparation merged
+
+PRs #65–#72 merged the closed result contract, contract hardening, append-only
+signed run ledger, deterministic static renderer, signed publication path,
+metric taxonomy, and fail-closed launch-readiness admission. These packages
+prepare L1–L4 but do not complete Phase 16: real entrant bundles, measured
+dimensions, PBPP/Part-I/Register-A evidence, identical treatment,
+`operator-entry` labeling, and human publication approval remain open. The
+controlling package list and requirement status live in `.planning/ROADMAP.md`
+and `.planning/REQUIREMENTS.md`.
+
 ### Operator-gated — not claimed complete
 
 The following remain **operator-gated** and are **not** claimed done; their evidence is measured / operator-owned work, never silently converted into a public claim:
 
 - **W1** is unchanged: `CAP-003`, `BENCH-005`, and Plan 12-04 remain **partial** behind production-Postgres parity on `postgres-recursive-ppr`, runtime readiness, and grounded-reader development QA.
 - **W4 / W5** external-adapter and compact-answering benchmark **GATEs** remain operator-gated and unchanged; the neutral-adapter suite and the compact-answering plane are **not** done. The W5 compact-answering sidecar skeleton `services/answering-ort` — a Rust ONNX (`ort`) service, custody/identity-gated (custody identity loaded from `ANSWERING_ORT_CUSTODY_*` env) — **landed on `main` 2026-07-23 via PR #42 (`074c101`) and PR #43 (`bd48b3e`)**, but it is a bounded, local-only skeleton that **fails closed with `runtime_unavailable`**: no model is loaded and no answering capability is claimed.
+- **Phase 16 launch** remains gated even though its current source packages are
+  merged. No real entrant result, measured leaderboard dimension, or public
+  launch is claimed.
 - Per the roadmap's **Carried Evidence Boundaries**: real provider default selection and runtime-flip evidence remain measured work; production cache and vector-backfill evidence remain operator-owned; negative/abstention caching and broader wheel adoption remain explicit work.
 
 ---
