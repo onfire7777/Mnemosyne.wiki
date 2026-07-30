@@ -164,10 +164,15 @@ The read path enforces confidentiality directly: it applies `policy.max_sensitiv
 
 `main` · **6 / 6 headline SLOs proven** · **Tier-B production evidence attested** by `capture-bc10` on 2026-07-07. Wave-5 definitive results: recall@k **0.977**, nDCG@k **0.983**, G2 token-efficiency lift **+0.208 @ 7 % tokens**, poison-block **1.0**, ECE **0.0063** (Brier 0.0002), fast-path **P95 149.5 ms** (warm + serial). Hard multi-hop QA (recall/nDCG 0.625 / 0.594) is a known, non-headline answer-synthesis gap. The authoritative proof of these SLOs is the Wave-5 definitive run + `eval/calibration/report.json`, summarized in `docs/ROADMAP-TO-100.md` (the older `KEYSTONE_PROOF.md` is a superseded historical run and records a failing ECE — do not cite it as passing evidence). The Tier-B proof is the retained `capture-bc10` bundle: 29-command `deployment-soak`, `release-audit ok:true` with 0 findings, and offline `production-evidence-verify ok:true` against fingerprint `sha256:6dc117d6bb95e7a683915d432b2d2b21997133e9bfbd53624427a7317eeb2271`. See **[[Roadmap and Status]]**.
 
-For **v2.0**, Phase 12 remains open on operator measurement. Six Phase 16
-source-preparation packages are merged through PR #72 (`main@b9c475ad`), but no
-real leaderboard result or launch gate is claimed satisfied. See
-**[[Roadmap and Status]]** for the current boundary.
+For **v2.0**, Phase 12 remains open on operator measurement. Phase 13's
+MemoryAgentBench and BEAM source contracts plus bounded weekly/manual
+development-regression workflow are merged through PR #86; PR #87 reconciled
+the controlling lifecycle state at `main@2ba4ed80`. The manual workflow receipt
+proves operability, not the first scheduled-cadence event. Phase 14–15 plans are
+frozen but dependency/evidence gated, and Phase 16 source preparation remains
+complete while every real leaderboard-result and launch gate stays open. No
+official or headline benchmark number is claimed. See **[[Roadmap and Status]]**
+for the current boundary.
 
 ---
 

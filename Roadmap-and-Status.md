@@ -4,7 +4,7 @@ Where Mnemosyne stands against its v2 build blueprint, what is provably done, an
 
 ## Current milestone: v2.0 — Public Benchmark and Memory Leadership
 
-The Tier-B production-evidence attestation documented on the rest of this page closed the **v1.0** blueprint and remains the controlling v1.0 evidence. Active work is now the **v2.0** milestone, *Public Benchmark and Memory Leadership* (`.planning/ROADMAP.md`, `.planning/STATE.md`). Phase 12 remains open on operator measurement; six Phase 16 source-preparation packages are also merged in parallel through PR #72 (`main@b9c475ad`). No v2.0 public or headline benchmark number is claimed here.
+The Tier-B production-evidence attestation documented on the rest of this page closed the **v1.0** blueprint and remains the controlling v1.0 evidence. Active work is now the **v2.0** milestone, *Public Benchmark and Memory Leadership* (`.planning/ROADMAP.md`, `.planning/STATE.md`). Phase 12 remains open on operator measurement. Phase 13 source contracts and bounded scheduled-development CI are merged through PR #86, Phase 14–15 execution plans are frozen but gated, and Phase 16 source preparation is complete. PR #87 reconciled this lifecycle truth at `main@2ba4ed80`. No v2.0 official, public, or headline benchmark number is claimed here.
 
 ### v2.0 phases (10–16)
 
@@ -13,10 +13,10 @@ The Tier-B production-evidence attestation documented on the rest of this page c
 | **10** | Public Harness and Neutral Governance Foundation | Build M1.1 and L0 **without publishing a number** | Completed 2026-07-10 |
 | **11** | Deterministic Public Retrieval Tracks | LongMemEval retrieval plus HippoRAG multi-hop deterministic measurement | Completed 2026-07-11 |
 | **12** | Grounded Multi-Hop Answer Synthesis | Close Plan A S1 under public and private regression gates | In progress |
-| **13** | External Benchmark Adapters and Scheduled CI | MemoryAgentBench, BEAM, and regression-only cadence | Planned |
-| **14** | Reproducibility Standard and Independent Reproduction | M2/M3 publication eligibility | Planned |
-| **15** | Memory Capability and Evidence Closure | Plan A S2–S5 capability, security, calibration, performance, scale, and research closure | Planned |
-| **16** | Neutral Leaderboard Build and Launch | L1–L4 after PBPP and Part I gates | Source packages complete; launch gated |
+| **13** | External Benchmark Adapters and Scheduled CI | MemoryAgentBench, BEAM, and regression-only cadence | Source plan complete; official/cadence evidence open |
+| **14** | Reproducibility Standard and Independent Reproduction | M2/M3 publication eligibility | Plan frozen; result-v2/evidence blocked |
+| **15** | Memory Capability and Evidence Closure | Plan A S2–S5 capability, security, calibration, performance, scale, and research closure | Four plans frozen; dependency/evidence gated |
+| **16** | Open Leaderboard Build and Launch | L1–L4 after PBPP and Part I gates | Source packages complete; launch gated |
 
 ### Merged since the v1.0 attestation (W2 / W3)
 
@@ -32,6 +32,22 @@ The same merge also landed:
 - the **W3 I0R signed-session public-action evaluator** (`eval/public/action_cli.py`) that drives the development-split `pm-bench-development`, `triggerbench-development`, and `working-memory-action-development` suites. These are `publishable:false` / `pbpp_headline_eligible:false` — internal/development sanity only, so **no public or headline benchmark claim changed**.
 
 `CAP-012` and `CAP-013` are Complete and test-pinned by `tests/test_planning_traceability.py`. Column-level and contract detail: [[Data Model]], [[Engine Internals]], [[Memory Pipelines]], [[Security Privacy and Provenance]], [[Calibration and Evaluation]].
+
+### Benchmark delivery merged through PR #87
+
+PRs #79–#84 delivered the closed whole-memory ABI, deterministic M01/M03/M10
+module slices, M12/M13 confirmations, M15 canonical replay, and the composed
+M01–M03–M10 development vertical slice. PR #85 froze the Phase 13–15 execution
+contracts. PR #86 added the fixed weekly/manual public-regression workflow, and
+its input-free manual run `30561430522` passed; exact post-merge CI
+`30561266140` also passed on `main@661343ce`.
+
+Those are development-source and operability receipts. `BENCH-006` remains
+Partial until official/upstream execution, rights, complete
+provider/model/judge disclosure, and operator evidence exist. `BENCH-007`
+remains Partial until a real scheduled event is retained; manual dispatch does
+not prove cron execution. OFFICIAL-UPSTREAM and ENHANCED-SUCCESSOR protocols,
+scores, ranks, and headlines remain separate.
 
 ### Phase 16 source preparation merged
 
@@ -49,6 +65,9 @@ and `.planning/REQUIREMENTS.md`.
 The following remain **operator-gated** and are **not** claimed done; their evidence is measured / operator-owned work, never silently converted into a public claim:
 
 - **W1** is unchanged: `CAP-003`, `BENCH-005`, and Plan 12-04 remain **partial** behind production-Postgres parity on `postgres-recursive-ppr`, runtime readiness, and grounded-reader development QA.
+- **Phase 13** source and manual operability are delivered, but
+  `BENCH-006` official/upstream evidence and the first real `BENCH-007`
+  scheduled-cadence receipt remain open.
 - **W4 / W5** external-adapter and compact-answering benchmark **GATEs** remain operator-gated and unchanged; the neutral-adapter suite and the compact-answering plane are **not** done. The W5 compact-answering sidecar skeleton `services/answering-ort` — a Rust ONNX (`ort`) service, custody/identity-gated (custody identity loaded from `ANSWERING_ORT_CUSTODY_*` env) — **landed on `main` 2026-07-23 via PR #42 (`074c101`) and PR #43 (`bd48b3e`)**, but it is a bounded, local-only skeleton that **fails closed with `runtime_unavailable`**: no model is loaded and no answering capability is claimed.
 - **Phase 16 launch** remains gated even though its current source packages are
   merged. No real entrant result, measured leaderboard dimension, or public

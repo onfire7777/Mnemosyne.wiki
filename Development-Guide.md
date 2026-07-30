@@ -91,17 +91,37 @@ Two gotchas:
 
 ## CI (`.github/workflows/ci.yml`)
 
-**Triggers** (`ci.yml:3-6`, with `concurrency:` at `:8-10`): on `push` to **`main` only**, and on **all** pull requests. Pushes to non-`main` branches do **not** run CI — open a PR to get coverage. Concurrency is grouped per ref with `cancel-in-progress: true`. All jobs run on `ubuntu-latest`, Python `3.12`.
+CI runs on pushes to `main`, all pull requests, manual dispatch, and a nightly
+schedule. Per-ref concurrency cancels stale in-progress runs. Environments are
+locked with `uv`; actions and the Postgres service image are SHA-pinned.
 
-**Three top-level jobs:**
+**Required merge jobs:**
 
-| Job (`ci.yml`) | What it does |
+| Job | What it does |
 |---|---|
-| `lint` (`:13`) | Installs `ruff`, runs `ruff check .`. (No mypy is configured.) |
-| `test` (`:26`) | Installs `.[mcp]` + `pytest`; runs `python -m pytest` (whole suite — live-Postgres tests self-skip); then runs `python -m pytest tests/test_config_drift.py -q` as an **explicit drift gate**. |
-| `postgres` (`:43`) | Standalone job using the `pgvector/pgvector:pg16` service image. Loads the schema with `psql "$MNEMOSYNE_POSTGRES_DSN" -f sql/schema.sql`, then runs `python -m pytest tests/test_postgres_engine_live.py -q` against `localhost:5432`. |
+| **Lint (ruff)** | `uv sync --locked --group dev`, then `uv run --locked ruff check .`. |
+| **Unit + drift checks** | Locked MCP/dev environment; full pytest, explicit config-drift replay, G0 preregistration replay, and native/pure parity when Rust is available. |
+| **Provider conformance** | Python provider contracts, embedding-service fallback self-test, and Rust provider-sidecar tests. |
+| **Postgres integration** | Loads `sql/schema.sql` into the pinned pgvector/Postgres service and runs the live Postgres suite. |
+| **Native wheels (macos-14)** | Builds and smoke-tests the arm64 `abi3-py312` wheel. |
+| **Native wheels (ubuntu-latest)** | Builds and smoke-tests the x86_64 `abi3-py312` wheel. |
 
-Lint + the full suite + the Postgres job must pass before merge.
+The seeded DST/chaos job runs only on nightly/manual events and remains
+non-gating while it soaks. A red nightly must retain a reproducible seed; it
+does not authorize bypassing required PR jobs.
+
+## Public regression (`.github/workflows/public-regression.yml`)
+
+The fixed public-contract regression runs weekly and by manual dispatch on
+`main`. It executes the deterministic LongMemEval, HippoRAG,
+MemoryAgentBench, and BEAM source-contract tests with
+`cancel-in-progress: false`. A passing manual run proves the workflow is
+operable; only a retained real `schedule` event proves the scheduled-cadence
+part of `BENCH-007`.
+
+This workflow is development regression only. It performs no official upstream
+benchmark run, publishes no result, and cannot change headline or leaderboard
+eligibility.
 
 ## Repository layout
 

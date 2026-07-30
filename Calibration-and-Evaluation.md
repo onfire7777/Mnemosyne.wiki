@@ -4,6 +4,22 @@ A memory you can't trust to *know when it doesn't know* is dangerous. Mnemosyne 
 
 > **Reading the evidence correctly.** Two distinct runs coexist in this repo. The **definitive** run (real BGE-small embeddings + cross-encoder over HTTP + Postgres) is the controlling proof: **6/6 headline SLOs pass**. The earlier **local-deterministic floor** run (`eval/reports/slo_report_latest.md`, hashing pseudo-embeddings, SHADOW mode) shows 6/11 and is **advisory only**. Floor ≠ definitive — see [Report artifacts](#report-artifacts--floor-vs-definitive).
 
+## v2.0 benchmark evidence boundary
+
+The v1.0 SLO evidence below does not prove the v2.0 public benchmark milestone.
+At `main@2ba4ed80`, deterministic whole-memory development slices and the
+MemoryAgentBench/BEAM source contracts are merged, and the fixed
+weekly/manual public-regression workflow has a passing manual operability
+receipt (`30561430522`). No official upstream run, headline-eligible result,
+first scheduled-cadence receipt, reproducibility receipt, public leaderboard
+activation, or launch is proven.
+
+OFFICIAL-UPSTREAM and ENHANCED-SUCCESSOR attempts must retain separate
+identities, projections, scores, ranks, and headlines. Development fixtures
+remain non-publishable and cannot be blended into certified comparisons.
+Safety failures remain visible non-averageable outcomes rather than inputs to
+an exploratory average.
+
 ---
 
 ## Calibration — conformal abstention (`calibration.py`)
