@@ -1,347 +1,442 @@
-# CLI Reference (`mneme`)
+# CLI reference
 
-The Mnemosyne CLI exposes **119 subcommands** over the same engine the [[MCP Server and Tools|MCP server]] uses. Invoke it as `mneme <command>` (the `mneme` console script, from `[project.scripts]` → `mnemosyne.cli:main`) or as `python -m mnemosyne.cli <command>`.
+Use `mneme` for a single command and `mneme-mcp` to start a server. Both are installed with the Python package. From a source checkout you can also run `python -m mnemosyne.cli`.
 
-- **Discoverability:** `mneme tools` prints every MCP tool contract as JSON (the `TOOL_SPEC` list); `mneme <command> --help` prints a command's flags and required arguments.
-- **Output contract:** nearly every command emits a single JSON object on **stdout** (via the internal `emit(...)` helper). This is the integration surface for agents and scripts — pipe it to `jq`, never screen-scrape prose.
-- **Global flags go first.** The parser is built with `allow_abbrev=False` and all global options are attached to the top-level parser before the subcommand is parsed, so they **must precede** the subcommand name (e.g. `mneme --backend postgres search ...`, never `mneme search --backend postgres ...`).
+```sh
+mneme --help
+mneme profile --help
+mneme profile connect --help
+mneme --backend sqlite --store ./sandbox search --tenant demo --user reader --query "What did I change?"
+```
 
-> Grouping below is **editorial** (organized by task), not the source's definition order. Every command, flag, choice set, and default is grounded in `src/mnemosyne/cli.py` at the current `HEAD`.
+## Reading the reference
+
+Write global options **before** the command. Put command arguments **after** the command. The `--store` in `mneme profile init --store PATH` belongs to the profile command and chooses its SQLite directory. A bare command without a profile or environment override uses the Local backend and a relative JSON file.
+
+For ordinary commands, `--store` points to a Local JSON file or a SQLite directory. Select the runtime job queue separately with `--queue-backend`. The `--queue-tenant` value is the fallback for durable jobs. Use [the configuration examples](Configuration) to match the worker to the producer.
+
+The [parser](https://github.com/onfire7777/Mnemosyne/blob/main/src/mnemosyne/cli.py) exposes **203 top-level names**, including aliases, and 40 nested command paths in the reviewed build. The tables list accepted spellings. They do not count every spelling as a distinct feature. An argument in angle brackets is positional. Use `mneme COMMAND --help` for the value format, repeatable options, defaults and mutually exclusive choices. Authorization, provider requirements and checks that depend on other arguments also apply at execution time.
+
+- For an isolated first write and read, see [Getting started](Getting-Started).
+- To connect a client, run `mneme profile clients` and preview the configuration before applying it. See [Shared profiles](https://github.com/onfire7777/Mnemosyne/blob/main/docs/shared-profiles.md).
+- Use `mneme tools` for machine-readable MCP schemas. See [MCP server and tools](MCP-Server-and-Tools) for the difference between a tool listing and permission to use a tool.
+- Before changing, deleting or restoring memory, confirm the backend, tenant, owner, branch and backup location. See [Operations](Operations-and-Production-Preflight). Do not paste session credentials into public examples, logs or shell history.
+
+Jump to [Profiles and accounts](#profiles-and-accounts) · [Capture and working memory](#capture-and-working-memory) · [Maintained answers](#maintained-answers) · [Documents and observations](#documents-and-observations) · [Retrieval and changes](#retrieval-and-changes) · [Database maintenance and diagnostics](#database-maintenance-and-diagnostics) · [Branches, people and graphs](#branches-people-and-graphs) · [Experience and procedures](#experience-and-procedures) · [Skills, books and intentions](#skills-books-and-intentions) · [Testing and queue workers](#testing-and-queue-workers) · [Operations and deployments](#operations-and-deployments) · [Learning and feedback](#learning-and-feedback) · [Global options](#global-options)
+
+## Profiles and accounts
+
+| Command | Required by the parser | Other arguments |
+| --- | --- | --- |
+| `profile` | Choose a subcommand | — |
+| `profile init` | — | `--tenant` · `--user` · `--store` · `--timezone` · `--profile` |
+| `profile show` | — | `--profile` |
+| `profile clients` | — | `--profile` |
+| `profile connect` | `<client>` | `--url` · `--preview` · `--config` · `--name` · `--agent` · `--hooks` · `--profile` |
+| `profile disconnect` | `<client>` | `--profile` |
+| `profile hook` | `<client>` · `--agent` | `--report-use` · `--report-capabilities` · `--profile` |
+| `profile serve` | `--agent` | `--profile` |
+| `profile call` | `<tool>` | `--agent` · `--profile` |
+| `profile doctor` | — | `--profile` |
+| `profile maintain` | — | `--profile` |
+| `profile host` | `--oauth-config` | `--port` · `--profile` |
+| `profile host-config` | `--resource` · `--issuer` · `--jwks-url` · `--subject` · `--client` | `--out` · `--profile` |
+| `profile embeddings` | `<action>` | `--model` · `--yes` · `--profile` |
+| `profile backup` | — | `--to` · `--profile` |
+| `profile restore` | `<backup>` | `--skip-erasure-replay` · `--profile` |
+| `profile memory` | `<action>` · `--root` | `--max-sensitivity` · `--apply` · `--allow-dirty` · `--profile` |
+| `profile import` | `<path>` | `--apply` · `--since` · `--profile` |
+| `recall-report` | `--state-dir` | `--days` |
+| `session-exchange` | `--idp-issuer` · `--idp-audience` | `--idp-token` · `--idp-jwks` · `--idp-jwks-file` · `--idp-jwks-url` · `--idp-allow-insecure-jwks-url` · `--idp-authz-policy` · `--idp-authz-policy-file` · `--idp-tenant-claim` · `--idp-user-claim` · `--idp-role-claim` · `--idp-trust-claim` · `--idp-session-id-claim` · `--idp-algorithm` · `--idp-leeway-seconds` · `--idp-timeout` · `--idp-jwks-max-bytes` · `--idp-jwks-cache-ttl-seconds` · `--idp-disable-refresh-on-unknown-kid` · `--idp-expected-kid-sha256` · `--idp-allowed-internal-hosts` · `--session-max-ttl-seconds` |
+| `idp-jwks-live-check` | `--idp-issuer` · `--idp-audience` | `--idp-token` · `--idp-jwks` · `--idp-jwks-file` · `--idp-jwks-url` · `--idp-allow-insecure-jwks-url` · `--idp-authz-policy` · `--idp-authz-policy-file` · `--idp-tenant-claim` · `--idp-user-claim` · `--idp-role-claim` · `--idp-trust-claim` · `--idp-session-id-claim` · `--idp-algorithm` · `--idp-leeway-seconds` · `--idp-timeout` · `--idp-jwks-max-bytes` · `--idp-jwks-cache-ttl-seconds` · `--idp-disable-refresh-on-unknown-kid` · `--idp-expected-kid-sha256` · `--idp-allowed-internal-hosts` |
+| `postgres-role-check` | — | `--app-dsn` · `--consolidator-dsn` · `--expected-app-group` · `--expected-consolidator-group` · `--readonly-group` · `--audit-table` · `--app-fk-cascade-delete-tables` · `--zero-delete-tables` · `--connect-timeout` · `--allow-localhost` · `--expected-fingerprint` |
+| `idp-authz-policy-check` | — | `--idp-authz-policy` · `--idp-authz-policy-file` |
+| `idp-authz-policy-rollout-check` | — | `--current-idp-authz-policy` · `--current-idp-authz-policy-file` · `--candidate-idp-authz-policy` · `--candidate-idp-authz-policy-file` · `--expected-current-fingerprint` · `--expected-candidate-fingerprint` · `--simulation-file` · `--allow-simulation-changes` |
+
+## Capture and working memory
+
+| Command | Required by the parser | Other arguments |
+| --- | --- | --- |
+| `capture` | `--tenant` · `--user` · `--source-type` · `--content` | `--actor` · `--source-identity` · `--session-id` · `--turn-index` · `--branch` · `--trust-tier` · `--metadata` · `--mirror-turn` · `--mentioned-at` · `--fresh-user-statement` |
+| `working-seed` | `--tenant` · `--session-id` · `--user` · `--agent-id` · `--task-id` · `--branch` · `--kind` · `--content` · `--evidence-cid` · `--ttl-seconds` · `--created-at` · `--source-trust-tier` | `--item-id` · `--role` |
+| `working-replace` | `--tenant` · `--session-id` · `--user` · `--agent-id` · `--task-id` · `--branch` · `--kind` · `--content` · `--evidence-cid` · `--ttl-seconds` · `--created-at` · `--source-trust-tier` | `--supersedes-item-id` · `--role` · `--item-id` · `--salience` · `--metadata` |
+| `working-consolidate` | `--tenant` · `--session-id` · `--user` · `--agent-id` · `--task-id` · `--branch` | `--item-id` · `--as-of` · `--role` · `--source-trust-tier` |
+| `working-query` | `--tenant` · `--session-id` · `--user` · `--agent-id` · `--task-id` · `--branch` · `--as-of` | `--limit` · `--kind` |
+| `working-promote` | `--tenant` · `--session-id` · `--user` · `--agent-id` · `--task-id` · `--branch` · `--item-id` · `--as-of` · `--regression-case` · `--role` · `--source-trust-tier` | — |
+| `working-expire` | `--tenant` · `--session-id` · `--user` · `--agent-id` · `--task-id` · `--branch` · `--expired-at` · `--role` · `--source-trust-tier` | `--consolidate` |
+| `capture-batch` | `--input-jsonl` | `--max-records` · `--consolidate` · `--consolidation-rejections` · `--consolidation-gate-batch` |
+| `index-passages` | `--tenant` | `--branch` · `--workers` · `--user` |
+| `eval-query-batch` | `--input-jsonl` | `--max-records` · `--retrieval-token-budget` · `--retrieval-top-k` · `--retrieval-mode` · `--compact` |
+| `answer` | `--question` · `--context-json` | — |
+| `eval-answer-batch` | `--input-jsonl` | `--max-records` · `--include-derivation` |
+| `ingest` | `--tenant` · `--user` · `--source-type` | `--actor` · `--source-identity` · `--content` · `--file` · `--modality` · `--media-type` · `--metadata` · `--signed-provenance` · `--signed-provenance-file` · `--branch` · `--trust-tier` · `--capability-tag` · `--sensitivity` · `--mentioned-at` · `--no-enqueue-consolidation` · `--run-consolidation-once` |
+| `assert` | `--tenant` · `--subject` · `--predicate` · `--object` | `--user` · `--evidence-cid` · `--branch` · `--confidence` · `--trust-tier` · `--role` · `--source-trust-tier` · `--valid-from` |
+| `assert-fact` | `--tenant` · `--subject` · `--predicate` · `--object` | `--user` · `--evidence-cid` · `--branch` · `--confidence` · `--trust-tier` · `--role` · `--source-trust-tier` · `--valid-from` |
+| `source-sync` | `--tenant` · `--user` · `--root` | `--branch` · `--apply` · `--allow-dirty` · `--role` · `--source-trust-tier` |
+| `source-export` | `--tenant` · `--root` | `--branch` · `--role` · `--user` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` |
+| `relation` | `--tenant` · `--source` · `--predicate` · `--target` | `--evidence-cid` · `--branch` · `--confidence` · `--role` · `--source-trust-tier` |
+| `preference` | `--tenant` · `--user` · `--category` · `--statement` | `--explicit` · `--confidence` · `--evidence-cid` · `--role` · `--source-trust-tier` · `--access-policy` |
+| `reflect` | `--tenant` · `--question` | `--branch` · `--role` · `--user` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` · `--as-of` · `--disposition` · `--mission` · `--hierarchy-first / --no-hierarchy-first` |
+| `entity-unmerge` | `--tenant` · `--merged-entity-id` | `--split-canonical-key` · `--branch` · `--role` · `--source-trust-tier` |
+
+## Maintained answers
+
+| Command | Required by the parser | Other arguments |
+| --- | --- | --- |
+| `mental-model` | Choose a subcommand | — |
+| `mental-model create` | `--tenant` · `--user` · `--name` · `--question` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` · `--as-of` |
+| `mental-model get` | `--tenant` · `--user` · `--model-id` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` · `--as-of` · `--refresh-if-stale` |
+| `mental-model list` | `--tenant` · `--user` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` · `--as-of` |
+| `mental-model refresh` | `--tenant` · `--user` · `--model-id` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` · `--as-of` · `--force` |
+| `mental-model update` | `--tenant` · `--user` · `--model-id` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` · `--as-of` · `--name` · `--question` · `--expected-version` |
+| `mental-model schedule` | `--tenant` · `--user` · `--model-id` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` · `--as-of` · `--expected-version` · `--interval-seconds` · `--disable` |
+| `mental-model delete` | `--tenant` · `--user` · `--model-id` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` · `--as-of` · `--expected-version` |
+| `mental-model history` | `--tenant` · `--user` · `--model-id` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` · `--as-of` |
+| `mental-model-create` | `--tenant` · `--user` · `--name` · `--question` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` · `--as-of` |
+| `mental-model-get` | `--tenant` · `--user` · `--model-id` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` · `--as-of` · `--refresh-if-stale` |
+| `mental-model-list` | `--tenant` · `--user` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` · `--as-of` |
+| `mental-model-refresh` | `--tenant` · `--user` · `--model-id` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` · `--as-of` · `--force` |
+| `mental-model-update` | `--tenant` · `--user` · `--model-id` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` · `--as-of` · `--name` · `--question` · `--expected-version` |
+| `mental-model-schedule` | `--tenant` · `--user` · `--model-id` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` · `--as-of` · `--expected-version` · `--interval-seconds` · `--disable` |
+| `mental-model-delete` | `--tenant` · `--user` · `--model-id` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` · `--as-of` · `--expected-version` |
+| `mental-model-history` | `--tenant` · `--user` · `--model-id` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` · `--as-of` |
+| `mental-model-worker` | `--tenant` · `--user` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` · `--as-of` · `--limit` · `--lease-seconds` · `--poll-interval` · `--check-changes` · `--max-cycles` · `--once` |
+
+## Documents and observations
+
+| Command | Required by the parser | Other arguments |
+| --- | --- | --- |
+| `document` | Choose a subcommand | — |
+| `document create` | `--tenant` · `--user` · `--document-id` · `--content` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--operation-id` · `--chunk-chars` · `--sensitivity` · `--access-policy` |
+| `document replace` | `--tenant` · `--user` · `--document-id` · `--content` · `--expected-revision` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--operation-id` |
+| `document append` | `--tenant` · `--user` · `--document-id` · `--suffix` · `--expected-revision` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--operation-id` |
+| `document get` | `--tenant` · `--user` · `--document-id` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` |
+| `document reconcile-branch` | `--tenant` · `--user` · `--source-branch` | `--document-id` · `--target-branch` · `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` |
+| `document-create` | `--tenant` · `--user` · `--document-id` · `--content` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--operation-id` · `--chunk-chars` · `--sensitivity` · `--access-policy` |
+| `document-replace` | `--tenant` · `--user` · `--document-id` · `--content` · `--expected-revision` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--operation-id` |
+| `document-append` | `--tenant` · `--user` · `--document-id` · `--suffix` · `--expected-revision` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--operation-id` |
+| `document-get` | `--tenant` · `--user` · `--document-id` | `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` |
+| `document-reconcile-branch` | `--tenant` · `--user` · `--source-branch` | `--document-id` · `--target-branch` · `--branch` · `--role` · `--source-trust-tier` · `--max-trust-tier` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` |
+| `memory` | `<memory_command>` · `--tenant` · `--user` | `--path` · `--view-range` · `--file-text` · `--old-str` · `--new-str` · `--insert-text` · `--old-path` · `--new-path` · `--insert-line` · `--branch` · `--role` · `--source-trust-tier` |
+| `observation` | Choose a subcommand | — |
+| `observation upsert` | `--tenant` · `--user` · `--subject` · `--topic` · `--content` | `--branch` · `--proof-quotes` · `--source-evidence-cid` · `--observation-id` |
+| `observation get` | `--tenant` · `--user` · `--observation-id` | `--branch` |
+| `observation list` | `--tenant` · `--user` | `--branch` · `--subject` · `--topic` · `--status` · `--limit` |
+| `observation reconcile` | `--tenant` · `--user` · `--subject` · `--topic` | `--branch` · `--content` · `--proof-quotes` · `--source-evidence-cid` |
+| `observation-upsert` | `--tenant` · `--user` · `--subject` · `--topic` · `--content` | `--branch` · `--proof-quotes` · `--source-evidence-cid` · `--observation-id` |
+| `observation-get` | `--tenant` · `--user` · `--observation-id` | `--branch` |
+| `observation-list` | `--tenant` · `--user` | `--branch` · `--subject` · `--topic` · `--status` · `--limit` |
+| `observation-reconcile` | `--tenant` · `--user` · `--subject` · `--topic` | `--branch` · `--content` · `--proof-quotes` · `--source-evidence-cid` |
+| `knowledge-page` | Choose a subcommand | — |
+| `knowledge-page create` | `--tenant` · `--user` · `--path` · `--title` · `--content-markdown` | `--branch` · `--source-observation-id` · `--source-evidence-cid` · `--tag` · `--page-id` |
+| `knowledge-page update` | `--tenant` · `--user` | `--branch` · `--page-id` · `--path` · `--title` · `--content-markdown` · `--source-observation-id` · `--source-evidence-cid` · `--tag` · `--expected-version` |
+| `knowledge-page get` | `--tenant` · `--user` | `--branch` · `--page-id` · `--path` |
+| `knowledge-page list` | `--tenant` · `--user` | `--branch` · `--path-prefix` · `--folder` · `--tag` · `--status` · `--limit` |
+| `knowledge-page refresh` | `--tenant` · `--user` | `--branch` · `--page-id` · `--path` |
+| `knowledge-page render-markdown` | `--tenant` · `--user` | `--branch` · `--page-id` · `--path` · `--no-frontmatter` · `--no-citations-ledger` |
+| `knowledge-page-create` | `--tenant` · `--user` · `--path` · `--title` · `--content-markdown` | `--branch` · `--source-observation-id` · `--source-evidence-cid` · `--tag` · `--page-id` |
+| `knowledge-page-update` | `--tenant` · `--user` | `--branch` · `--page-id` · `--path` · `--title` · `--content-markdown` · `--source-observation-id` · `--source-evidence-cid` · `--tag` · `--expected-version` |
+| `knowledge-page-get` | `--tenant` · `--user` | `--branch` · `--page-id` · `--path` |
+| `knowledge-page-list` | `--tenant` · `--user` | `--branch` · `--path-prefix` · `--folder` · `--tag` · `--status` · `--limit` |
+| `knowledge-page-refresh` | `--tenant` · `--user` | `--branch` · `--page-id` · `--path` |
+| `knowledge-page-render-markdown` | `--tenant` · `--user` | `--branch` · `--page-id` · `--path` · `--no-frontmatter` · `--no-citations-ledger` |
+
+## Retrieval and changes
+
+| Command | Required by the parser | Other arguments |
+| --- | --- | --- |
+| `search` | `--tenant` · `--query` | `--branch` · `--min-trust-tier` · `--max-trust-tier` · `--session-id` · `--token-budget` · `--lean` · `--query-mode` · `--evaluated-at` · `--query-timezone` · `--multi-hop` · `--role` · `--user` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` |
+| `deep-search` | `--tenant` · `--query` | `--branch` · `--session-id` · `--token-budget` · `--lean` · `--multi-hop` · `--query-timezone` · `--role` · `--user` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` |
+| `explain` | `--tenant` · `--query` | `--branch` · `--role` · `--user` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` |
+| `get` | `--tenant` · `--id` | `--branch` · `--role` · `--user` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` |
+| `propose` | `--tenant` · `--user` · `--subject` · `--predicate` · `--object` | `--evidence-cid` · `--confidence` · `--trust-tier` · `--branch` · `--role` · `--source-trust-tier` |
+| `confirm` | `--id` | `--tenant` · `--branch` · `--into` · `--role` · `--source-trust-tier` |
+| `supersede` | `--tenant` · `--user` · `--id` | `--new` · `--branch` · `--confidence` · `--role` · `--source-trust-tier` · `--valid-from` · `--content` · `--actor` |
+| `correct` | `--tenant` · `--user` · `--subject` · `--predicate` · `--object` · `--correction` | `--branch` · `--confidence` · `--role` · `--source-trust-tier` |
+| `forget` | `--tenant` · `--cid` | `--user` · `--branch` · `--requested-by` · `--role` · `--source-trust-tier` · `--erasure-mode` · `--all-branches / --no-all-branches` |
+| `forget-matching` | `--tenant` · `--query` | `--confirm-token` · `--user` · `--branch` · `--requested-by` · `--role` · `--source-trust-tier` · `--erasure-mode` |
+| `backup` | — | `--to` |
+| `restore` | `<backup>` | `--skip-erasure-replay` |
+| `store` | `<store_command>` · `--from` · `--to` | `--apply` |
+| `export` | `--tenant` | `--role` · `--user` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` |
+| `list-memories` | `--tenant` | `--limit` · `--cursor` · `--branch` · `--role` · `--user` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` |
+
+## Database maintenance and diagnostics
+
+| Command | Required by the parser | Other arguments |
+| --- | --- | --- |
+| `calibration-tune` | `--tenant` | `--memory-type` · `--dataset` · `--dataset-json` · `--target-coverage` · `--min-examples` · `--min-correct` · `--min-incorrect` · `--min-empirical-coverage` · `--max-false-accept-rate` · `--max-prediction-set-size` · `--dry-run` |
+| `forgetting-policy-check` | — | `--cases` · `--cases-json` · `--now` · `--utility-threshold` · `--min-cases` · `--require-case` · `--expected-fingerprint` |
+| `policy-ops-check` | — | `--bundle` · `--bundle-json` · `--min-variants` · `--min-outcomes` · `--min-tripwires` · `--require-variant` · `--min-outcomes-per-required-variant` · `--min-cadence-window-hours` · `--max-updates-per-day` · `--min-diversity` · `--max-proxy-gap` · `--expected-fingerprint` |
+| `privacy-backfill-report` | `--tenant` | `--branch` · `--pii-sensitivity` · `--include-clean` · `--fail-on-findings` |
+| `privacy-backfill-apply` | `--tenant` | `--branch` · `--pii-sensitivity` · `--actor` · `--confirm-apply` |
+| `memory-repair` | `--tenant` | `--branch` · `--actor` · `--confirm-apply` |
+| `owner-scope-captures` | `--tenant` | `--branch` · `--actor` · `--apply` |
+| `vector-backfill-apply` | `--tenant` | `--branch` · `--limit` · `--actor` · `--confirm-apply` |
+| `residue-cleanup` | — | `--apply` · `--skip-compaction` · `--every-bucket-store-registered` |
+| `assistant-retier` | `--tenant` | `--branch` · `--actor` · `--apply` |
+| `privacy-ops-check` | — | `--bundle` · `--bundle-json` · `--min-cases` · `--require-case` · `--expected-fingerprint` |
+| `parametric-trainer-check` | — | `--bundle` · `--bundle-json` · `--min-cases` · `--min-protected` · `--min-gate-margin` · `--max-deployment-latency-ms` · `--max-mutation-rate` · `--min-reward` · `--max-sink-score` · `--expected-fingerprint` |
+| `retrieval-ops-check` | — | `--bundle` · `--bundle-json` · `--require-provider-check` · `--require-adapter-probe` · `--min-cases` · `--min-lexical-cases` · `--min-vector-cases` · `--min-graph-cases` · `--min-reranked-cases` · `--max-adapter-latency-ms` · `--min-calibration-examples` · `--min-calibration-correct` · `--min-calibration-incorrect` · `--min-empirical-coverage` · `--max-false-accept-rate` · `--expected-fingerprint` |
+| `auth-ops-check` | — | `--bundle` · `--bundle-json` · `--min-jwks-keys` · `--min-token-ttl-seconds` · `--min-source-trust-tier` · `--max-authz-simulation-changes` · `--min-authz-allowed-cases` · `--min-authz-denied-cases` · `--min-session-secret-keys` · `--min-cert-days` · `--min-cert-overlap-days` · `--min-tenants` · `--min-tenant-cases` · `--min-tenant-allowed-cases` · `--min-tenant-denied-cases` · `--expected-fingerprint` |
+| `mcp-ops-check` | — | `--bundle` · `--bundle-json` · `--min-loops` · `--max-avg-latency-ms` · `--max-p95-latency-ms` · `--min-cert-days` · `--require-client-cert` · `--require-legacy-sse` · `--min-sse-events` · `--allow-localhost` · `--expected-fingerprint` |
+| `mcp-serve` | — | `--transport` · `--host` · `--port` · `--path` · `--health-path` · `--stateful-sessions` · `--auth-token` · `--require-session` · `--self-test` · `--print-command` · `--mcp-arg` |
+| `worker-ops-check` | — | `--bundle` · `--bundle-json` · `--min-processes` · `--max-restart-seconds` · `--max-heartbeat-age-seconds` · `--max-backlog` · `--max-dead-jobs` · `--max-oldest-pending-age-seconds` · `--require-job-kind` · `--allow-non-production` · `--expected-fingerprint` |
+| `consolidation-ops-check` | — | `--bundle` · `--bundle-json` · `--min-worker-cycles` · `--min-processed-jobs` · `--max-dead-jobs` · `--require-worker-kind` · `--require-provider-check` · `--require-hosted-role` · `--min-projection-cases` · `--min-affected-assertions` · `--min-affected-entities` · `--min-affected-relations` · `--min-gate-cases` · `--min-protected` · `--require-tier` · `--min-embedding-dimensions` · `--min-embedding-cids` · `--require-consolidation-pass` · `--min-evaluated-candidates` · `--min-promoted-candidates` · `--min-calibration-examples` · `--min-calibration-correct` · `--min-calibration-incorrect` · `--min-calibration-coverage` · `--max-calibration-false-accept-rate` · `--min-lifecycle-evaluated` · `--require-ops-counter` · `--max-contradiction-backlog` · `--max-deployment-latency-ms` · `--expected-fingerprint` |
+| `belief-revision-check` | — | `--cases` · `--cases-json` · `--min-cases` · `--require-case` · `--expected-fingerprint` |
+| `provenance-trust-check` | — | `--suite` · `--suite-json` · `--c2pa-tool` · `--timeout` · `--min-cases` · `--require-case` · `--expected-fingerprint` |
+| `provenance-ops-check` | — | `--bundle` · `--bundle-json` · `--min-cases` · `--min-trusted-cases` · `--min-quarantine-cases` · `--min-trusted-roots` · `--min-trusted-issuers` · `--max-verifier-timeout-seconds` · `--max-deployment-latency-ms` · `--expected-fingerprint` |
+| `multimodal-ops-check` | — | `--bundle` · `--bundle-json` · `--min-media-cases` · `--min-embedding-dimensions` · `--min-vector-cases` · `--min-derived-text-cases` · `--max-dead-jobs` · `--max-deployment-latency-ms` · `--require-provider-check` · `--require-modality` · `--expected-fingerprint` |
+
+## Branches, people and graphs
+
+| Command | Required by the parser | Other arguments |
+| --- | --- | --- |
+| `branch` | `--name` | `--from-branch / --from` · `--kind` · `--tenant` · `--role` · `--source-trust-tier` |
+| `merge` | `--from-branch` | `--into` · `--tenant` · `--role` · `--source-trust-tier` |
+| `discard` | `--branch` | `--tenant` · `--role` · `--source-trust-tier` |
+| `profile-add` | `--tenant` · `--user` · `--kind` · `--statement` | `--scope` · `--exceptions` · `--confidence` · `--evidence-cid` · `--role` · `--source-trust-tier` |
+| `profile-context` | `--tenant` · `--user` | `--scope` |
+| `profile-get-relevant` | `--tenant` · `--user` | `--context` |
+| `profile-record-explicit` | `--tenant` · `--user` · `--statement` | `--scope` · `--confidence` · `--evidence-cid` |
+| `profile-propose-inference` | `--tenant` · `--user` · `--statement` | `--context` · `--confidence` · `--evidence-cid` |
+| `profile-correct` | `--tenant` · `--user` · `--id` · `--statement` | `--context` · `--confidence` · `--role` · `--source-trust-tier` |
+| `profile-retire` | `--tenant` · `--user` · `--id` | `--role` · `--source-trust-tier` |
+| `profile-record-mistake` | `--tenant` · `--user` · `--pattern` · `--description` | `--scope` · `--suggestion` · `--occurred-at` · `--role` · `--source-trust-tier` |
+| `profile-retire-support-strategy` | `--tenant` · `--user` · `--strategy-id` | `--role` · `--source-trust-tier` |
+| `graph-neighbors` | `--tenant` · `--seed` | `--branch` · `-k` · `--role` · `--user` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` |
+| `graph-query` | `--tenant` · `--seed` | `--branch` · `--hops` · `-k` · `--role` · `--user` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` |
+| `graph-timeline` | `--tenant` · `--entity` | `--branch` · `--role` · `--user` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` |
+| `graph-as-of` | `--tenant` · `--subject` · `--predicate` · `--time` | `--branch` · `--role` · `--user` · `--max-sensitivity` · `--capability-tag` · `--purpose` · `--lawful-basis` · `--residency` · `--region` · `--break-glass` |
+| `prefetch` | `--tenant` · `--candidates` | `--branch` · `--role` · `--user` · `--capability-tag` · `--purpose` |
+
+## Experience and procedures
+
+| Command | Required by the parser | Other arguments |
+| --- | --- | --- |
+| `trajectory-log` | `--tenant` · `--user` · `--session` · `--task` · `--steps` · `--outcome` · `--reward` · `--memory-version` | — |
+| `trajectory-record` | `--tenant` · `--user` · `--session` · `--task` · `--steps` · `--outcome` · `--reward` · `--memory-version` | — |
+| `trajectory-attribute` | `--trajectory-id` | `--tenant` |
+| `lesson-induce` | `--trajectory-id` | `--tenant` |
+| `lesson-propose` | `--trajectory-id` | `--tenant` |
+| `procedure-induce` | `--lesson-id` | `--tenant` |
+| `procedure-propose` | `--lesson-id` | `--tenant` |
+| `lesson-promote` | `--lesson-id` · `--cases` | `--tenant` · `--role` · `--source-trust-tier` |
+| `procedure-validate` | `--procedure-id` | `--tenant` · `--role` · `--source-trust-tier` |
+| `procedure-promote` | `--procedure-id` | `--tenant` · `--role` · `--source-trust-tier` |
+| `lesson-search` | `--signature` | `--tenant` · `--status` · `--user` · `--role` · `--limit` |
+| `procedure-search` | `--query` | `--tenant` · `--status` · `--user` · `--role` · `--limit` |
+
+## Skills, books and intentions
+
+| Command | Required by the parser | Other arguments |
+| --- | --- | --- |
+| `framework-import` | `--path` | `--model` · `--name` · `--tenant-id` · `--user-id` · `--wait` |
+| `skill-make-burnskill` | `--skill-id` | `--model` · `--tenant-id` · `--user-id` · `--wait` |
+| `skill-ask` | `--skill-id` · `--question` | `--revision` |
+| `framework-status` | `--skill-id` | `--revision` |
+| `skill-search` | `--query` | `--available` · `--include-drafts` · `--limit` |
+| `skill-get` | `--skill-id` | `--revision` · `--section` · `--node-id` · `--attachment` · `--offset` · `--limit` |
+| `skill-set-state` | `--skill-id` · `--state` | `--revision` · `--approve-effects` · `--role` · `--source-trust-tier` |
+| `skill-forget` | `--skill-id` | — |
+| `skill-export` | `--skill-id` · `--path` | `--revision` |
+| `skill-validate` | `--path` | — |
+| `skill-outcome` | `--tenant` · `--user` · `--skill-id` · `--revision` · `--success` · `--evidence` | `--task` · `--role` · `--source-trust-tier` |
+| `procedure-rollback` | `--procedure-id` | `--tenant` · `--role` · `--source-trust-tier` |
+| `intention-schedule` | `--tenant` · `--user` · `--agent` · `--trigger-expression` · `--action` · `--due-at` | `--trigger-type` · `--evidence-cid` · `--priority` · `--dependency` · `--recurrence-policy` · `--reschedule-history` · `--idempotency-key` |
+| `schedule-intention` | `--tenant` · `--user` · `--agent` · `--trigger-expression` · `--action` · `--due-at` | `--trigger-type` · `--evidence-cid` · `--priority` · `--dependency` · `--recurrence-policy` · `--reschedule-history` · `--idempotency-key` |
+| `intention-cancel` | `--tenant` · `--intention-id` | `--expected-revision` · `--idempotency-key` · `--cancelled-by` |
+| `cancel-intention` | `--tenant` · `--intention-id` | `--expected-revision` · `--idempotency-key` · `--cancelled-by` |
+| `intention-update` | `--tenant` · `--intention-id` · `--user` · `--agent` | `--due-at` · `--action` · `--recurrence-policy` · `--expected-revision` · `--idempotency-key` |
+| `update-intention` | `--tenant` · `--intention-id` · `--user` · `--agent` | `--due-at` · `--action` · `--recurrence-policy` · `--expected-revision` · `--idempotency-key` |
+| `intention-evaluate` | `--tenant` · `--evaluated-at` · `--trigger-context` · `--operating-point` | — |
+| `evaluate-intentions` | `--tenant` · `--evaluated-at` · `--trigger-context` · `--operating-point` | — |
+| `intention-list` | `--tenant` | `--include-revision` |
+| `list-intentions` | `--tenant` | `--include-revision` |
+| `outcome-evaluate` | — | `--trajectory-id` · `--before-successes` · `--after-successes` · `--total-cases` |
+| `parametric-propose` | `--tenant` | `--role` · `--source-trust-tier` |
+| `parametric-evaluate` | `--artifact-uri` | `--role` · `--source-trust-tier` · `--protected-case-count` · `--gate-failed` · `--protected-regression` |
+| `parametric-rollback` | `--artifact-uri` · `--reason` | `--role` · `--source-trust-tier` · `--protected-case-count` |
+
+## Testing and queue workers
+
+| Command | Required by the parser | Other arguments |
+| --- | --- | --- |
+| `tools` | — | — |
+| `eval` | — | `<suite>` · `--repo-root` · `--out-dir` · `--baseline-name` · `--pinned-commit` · `--controller-telemetry` · `--write-baseline` · `--print-json` |
+| `queue-snapshot` | — | — |
+| `gate-case-add` | `--signature` · `--query` · `--expected-substring` | `--id` · `--tier` · `--origin` · `--mode` · `--protected` |
+| `gate-case-list` | — | — |
+| `gate-suite-check` | — | `--min-cases` · `--min-protected` · `--require-tier` · `--expected-fingerprint` · `--include-cases` |
+| `queue-enqueue` | `--kind` | `--payload` · `--max-attempts` |
+| `projection-recompute-enqueue` | `--tenant` · `--cid` | `--user` · `--branch` · `--max-attempts` · `--no-enqueue-consolidation` |
+| `projection-recompute-once` | `--tenant` · `--cid` | `--user` · `--branch` · `--max-attempts` · `--no-enqueue-consolidation` |
+| `queue-drain` | — | `--kind` · `--limit` |
+| `worker-run` | — | `--kind` · `--limit` · `--max-cycles` · `--idle-exit-after` · `--poll-interval` · `--fail-on-dead` |
+
+## Operations and deployments
+
+| Command | Required by the parser | Other arguments |
+| --- | --- | --- |
+| `ops-report` | `--tenant` | `--proxy-score` · `--true-score` · `--min-diversity` · `--max-proxy-gap` · `--max-open-contradictions` · `--require-clean-vector-hygiene` · `--dashboard-html` · `--dashboard-package-dir` · `--audit-hmac-command` · `--audit-hmac-timeout` · `--audit-local-hmac-secret-file` · `--audit-retention-dir` · `--audit-pgaudit-dsn` · `--audit-worm-command` · `--audit-worm-timeout` |
+| `ops-metrics-push` | `--tenant` | `--metrics-url` · `--interval` · `--timeout` · `--dashboard-html-out` · `--min-diversity` · `--max-proxy-gap` · `--max-open-contradictions` |
+| `ops-dashboard-check` | — | `--dashboard-package-dir` · `--dashboard-url` · `--manifest-url` · `--snapshot-url` · `--ops-bundle` · `--ops-bundle-json` · `--expected-tenant` · `--allow-insecure-localhost` · `--timeout` · `--max-bytes` · `--max-refresh-age-seconds` · `--max-refresh-interval-seconds` · `--allow-non-production` · `--expected-fingerprint` |
+| `provider-check` | — | `--provider-manifest` · `--provider-latency-samples` · `--max-provider-p95-latency-ms` · `--provider-oidc-allowed-internal-hosts` |
+| `specialist-manifest` | — | `--role` |
+| `hosted-llm-check` | `--hosted-llm-manifest` | `--timeout` · `--allow-insecure-localhost` · `--expected-fingerprint` |
+| `deployment-soak` | `--soak-manifest` | `--check-timeout` · `--evidence-dir` |
+| `release-audit` | — | `--soak-report` · `--evidence-manifest` · `--require-command` · `--require-provider-check` · `--require-provider-forbid-local` · `--allow-provider-local` · `--require-production-validated` · `--expected-fingerprint` · `--collector-public-key-file` · `--evidence-signature-file` · `--require-signed-evidence` |
+| `evidence-keygen` | `--private-key-file` · `--public-key-file` | — |
+| `evidence-sign` | `--evidence-manifest` · `--private-key-file` | `--signature-file` |
+| `evidence-verify` | `--evidence-manifest` · `--public-key-file` | `--signature-file` |
+| `audit-chain-export` | `--tenant` · `--output` | `--hmac-command` · `--hmac-timeout` · `--local-hmac-secret-file` |
+| `audit-chain-verify` | `--tenant` · `--chain-file` | `--hmac-command` · `--hmac-timeout` · `--local-hmac-secret-file` |
+| `production-evidence-verify` | `<bundle_dir>` | `--expected-bundle-fingerprint` · `--fingerprint-record` · `--internal-consistency-only` · `--report-output` |
+| `tls-cert-check` | — | `--url` · `--host` · `--port` · `--server-name` · `--ca-file` · `--timeout` · `--min-days-valid` · `--min-tls-version` |
+| `tls-rotation-plan-check` | `--current-cert-file` · `--candidate-cert-file` | `--hostname` · `--min-current-days-valid` · `--min-candidate-days-valid` · `--min-overlap-days` · `--require-issuer-continuity` |
+| `tls-lifecycle-ops-check` | — | `--bundle` · `--bundle-json` · `--min-hostnames` · `--min-current-days-valid` · `--min-candidate-days-valid` · `--min-overlap-days` · `--allow-non-production` · `--allow-localhost` · `--expected-fingerprint` |
+| `mcp-sse-soak` | — | `--base-url` · `--sse-url` · `--auth-token` · `--mcp-session-token` · `--iterations` · `--timeout` · `--min-events` · `--max-bytes` · `--expected-event` · `--require-endpoint-data` · `--no-require-endpoint-data` |
+| `mcp-http-soak` | — | `--base-url` · `--health-url` · `--rpc-url` · `--auth-token` · `--mcp-session-token` · `--iterations` · `--timeout` · `--read-only-tool` · `--tool-arguments` · `--expected-transport` · `--require-stateless` · `--client-cert` · `--client-key` |
+| `mcp-streamable-http-soak` | — | `--base-url` · `--health-url` · `--streamable-url` · `--auth-token` · `--mcp-session-token` · `--iterations` · `--timeout` · `--read-only-tool` · `--tool-arguments` · `--expected-transport` · `--client-cert` · `--client-key` |
+| `residency-policy` | — | — |
+| `consolidate-once` | — | — |
+| `capability` | — | `--json` |
+| `compact-local` | — | `--db` · `--embedding-cache` · `--embedding-cache-dtype` · `--dry-run` · `--backup / --no-backup` · `--archive-dir` · `--keep-recent-audit-days` · `--max-audit-record-bytes` · `--compact-fts / --no-compact-fts` · `--compact-tool-metadata / --no-compact-tool-metadata` · `--compact-learning / --no-compact-learning` · `--compact-knowledge-page-embeddings / --no-compact-knowledge-page-embeddings` · `--compact-source-changes / --no-compact-source-changes` · `--expire-working / --no-expire-working` · `--vacuum / --no-vacuum` |
+
+## Learning and feedback
+
+| Command | Required by the parser | Other arguments |
+| --- | --- | --- |
+| `learning-retention` | `--tenant-id` | `--days` · `--apply` · `--role` · `--source-trust-tier` |
+| `prepare-context` | `--tenant-id` · `--user-id` · `--session-id` · `--query` | `--available-tools` · `--task-type` · `--risk-level` · `--workspace` · `--delivery-envelope` · `--role` · `--source-trust-tier` · `--exclude-recent-session-turns` · `--query-timezone` · `--in-context` · `--record / --no-record` |
+| `observe-turn` | `--tenant-id` · `--user-id` · `--session-id` · `--user-text` · `--assistant-text` | `--tool-events` · `--receipt-ids` · `--used-skills` · `--used-lessons` · `--role` · `--source-trust-tier` · `--observation-id` · `--mentioned-at` |
+| `report-use` | `--tenant-id` · `--user-id` · `--receipt-id` · `--used` | `--role` · `--source-trust-tier` |
+| `record-signal` | `--tenant-id` · `--user-id` · `--session-id` · `--kind` · `--value` | `--episode-id` · `--receipt-id` · `--evidence` · `--final / --no-final` · `--target-ids` · `--role` · `--source-trust-tier` |
+| `end-session` | `--tenant-id` · `--user-id` · `--session-id` | `--role` · `--source-trust-tier` |
+| `learning-status` | `--tenant-id` | `--role` · `--source-trust-tier` |
+| `learning-explain` | `--tenant-id` · `--target` | `--user-id` · `--session-id` · `--role` · `--source-trust-tier` |
+| `learning-rollback` | `--tenant-id` · `--audit-id` | `--role` · `--source-trust-tier` |
+| `learning-pause` | `--tenant-id` | `--role` · `--source-trust-tier` |
+| `learning-resume` | `--tenant-id` | `--role` · `--source-trust-tier` |
+| `learning-pin` | `--tenant-id` · `--target` | `--pinned / --no-pinned` · `--role` · `--source-trust-tier` · `--approve-effects / --no-approve-effects` |
+| `learning-lock` | `--tenant-id` · `--target` | `--locked / --no-locked` · `--role` · `--source-trust-tier` |
+| `learning-mode` | `--tenant-id` · `--component` · `--mode` | `--role` · `--source-trust-tier` |
+| `learning-defects` | `--tenant-id` | `--status` · `--role` · `--source-trust-tier` |
+| `learning-defect-export` | `--tenant-id` · `--defect-id` | `--role` · `--source-trust-tier` |
+| `learning-verify-defect` | `--tenant-id` · `--defect-id` · `--fixing-commit` | `--role` · `--source-trust-tier` |
+| `learning-export-training` | `--tenant-id` | `--role` · `--source-trust-tier` |
+| `learning-reflect` | `--tenant-id` | `--role` · `--source-trust-tier` |
 
 ## Global options
 
-Attach before the subcommand. Each flag has a paired environment variable; the CLI value wins, otherwise the env var (or a function-derived default) applies.
-
-### Backend, store & durable queue
-
-| Flag | Choices / Default | Env var | Purpose |
-|---|---|---|---|
-| `--backend` | `local`\|`postgres` (default `local`) | `MNEME_BACKEND` | Storage engine: in-memory/JSON `LocalMemoryEngine` vs `PostgresEngine` |
-| `--store` | path (default `.mnemosyne/store.json`) | `MNEME_STORE` | Local JSON store path (used by `--backend local`) |
-| `--postgres-dsn` | DSN string | `MNEMOSYNE_POSTGRES_DSN` | PostgreSQL connection string for `--backend postgres` |
-| `--queue-backend` | `local`\|`postgres` (default `local`) | `MNEMOSYNE_QUEUE_BACKEND` | Durable runtime-job queue backend |
-| `--queue-tenant` | string (default `system`) | `MNEMOSYNE_QUEUE_TENANT` | Tenant for standalone Postgres queue commands (and the tenant for `consolidate-once`) |
-
-### Object store & key custody
-
-| Flag | Choices / Default | Env var | Purpose |
-|---|---|---|---|
-| `--object-store` | path (default `.mnemosyne/objects`) | `MNEMOSYNE_OBJECT_STORE` | Local object storage for externalized payloads |
-| `--object-store-encryption` | `none`\|`aesgcm` (default `none`) | `MNEMOSYNE_OBJECT_STORE_ENCRYPTION` | Per-object AES-GCM encryption of stored payloads |
-| `--object-key-store` | path | `MNEMOSYNE_OBJECT_KEY_STORE` | JSON key store for `aesgcm` and `--object-key-provider json` |
-| `--object-key-provider` | `json`\|`command` (default `json`) | `MNEMOSYNE_OBJECT_KEY_PROVIDER` | Envelope-key manager for encrypted object storage |
-| `--object-key-command` (+`--object-key-timeout`, default `30`s) | command / float | `MNEMOSYNE_OBJECT_KEY_COMMAND` / `_TIMEOUT` | Shell-free key provider (`<command> <action>`, JSON stdin → e.g. Vault transit) |
-
-> **Provider default flip.** When `MNEMOSYNE_OBJECT_KEY_COMMAND` is set, `--object-key-provider` defaults to `command` instead of `json`. Selecting `--object-key-provider command` without a command exits (`--object-key-provider command requires --object-key-command.`).
-
-### Data residency
-
-| Flag | Choices / Default | Env var | Purpose |
-|---|---|---|---|
-| `--allowed-residency` (repeatable) | label list | `MNEMOSYNE_ALLOWED_RESIDENCIES` | Allowed data-residency labels for ingestion |
-| `--runtime-residency` | label | `MNEMOSYNE_RUNTIME_RESIDENCY` | Runtime processing residency |
-| `--allowed-residency-transfer` (repeatable) | `source->target` | `MNEMOSYNE_ALLOWED_RESIDENCY_TRANSFERS` | Allowed cross-region transfers |
-| `--require-runtime-residency` | flag | `MNEMOSYNE_REQUIRE_RUNTIME_RESIDENCY` | Fail ingestion unless a runtime residency is set |
-
-### Retrieval providers — embedding & reranker
-
-| Flag | Choices / Default | Env var | Purpose |
-|---|---|---|---|
-| `--embedding-provider` | `local`\|`http` (default `local`) | `MNEMOSYNE_EMBEDDING_PROVIDER` | Embedding backend (`http` → hosted endpoint; `local` → BLAKE2b hashing fallback, `dims=256`) |
-| `--embedding-url` / `--embedding-model` / `--embedding-api-key` | strings | `MNEMOSYNE_EMBEDDING_URL` / `_MODEL` / `_API_KEY` | HTTP embedding endpoint config |
-| `--embedding-dims` | int (default `1024`) | `MNEMOSYNE_EMBEDDING_DIMS` | Production embedding dimensionality (the `VECTOR(1024)` schema column); the `local` fallback hashes to 256 dims |
-| `--reranker-provider` | `local`\|`http` (default `local`) | `MNEMOSYNE_RERANKER_PROVIDER` | Reranker backend (`http` → hosted; `local` → similarity fallback) |
-| `--reranker-url` / `--reranker-model` / `--reranker-api-key` | strings | `MNEMOSYNE_RERANKER_URL` / `_MODEL` / `_API_KEY` | HTTP reranker endpoint config |
-| `--retrieval-timeout` | float (default `30`s) | `MNEMOSYNE_RETRIEVAL_TIMEOUT` | Timeout for retrieval-provider calls |
-
-> Embedding and reranker accept **`local` or `http` only** — *not* `command`. The shell-free `command` adapter applies to lexical/graph, object-key, media, the consolidation strategy providers, parametric, session-secret, and provenance — not to embedding/reranker.
-
-### Retrieval providers — lexical & graph (Postgres backend)
-
-| Flag | Choices / Default | Env var | Purpose |
-|---|---|---|---|
-| `--lexical-provider` | `postgres`\|`command` (default `postgres`) | `MNEMOSYNE_LEXICAL_PROVIDER` | Lexical retriever (`command` → e.g. ParadeDB/BM25) |
-| `--lexical-command` | command | `MNEMOSYNE_LEXICAL_COMMAND` | Shell-free lexical adapter |
-| `--lexical-backend` | label (default `postgres-fts`) | `MNEMOSYNE_LEXICAL_BACKEND` | Lexical backend label |
-| `--graph-provider` | `postgres`\|`command` (default `postgres`) | `MNEMOSYNE_GRAPH_PROVIDER` | Graph retriever (`command` → e.g. Apache AGE) |
-| `--graph-command` | command | `MNEMOSYNE_GRAPH_COMMAND` | Shell-free graph adapter |
-| `--graph-backend` | label (default `postgres-recursive-ppr`) | `MNEMOSYNE_GRAPH_BACKEND` | Graph backend label (native = recursive PPR) |
-
-### Provenance (C2PA)
-
-| Flag | Choices / Default | Env var | Purpose |
-|---|---|---|---|
-| `--c2pa-tool` | command | `MNEMOSYNE_C2PA_TOOL` | External C2PA verifier tool |
-| `--trusted-provenance-issuer` (repeatable) | string | `MNEMOSYNE_TRUSTED_PROVENANCE_ISSUERS` | Trusted provenance issuers |
-| `--trusted-provenance-root` (repeatable) | string | `MNEMOSYNE_TRUSTED_PROVENANCE_ROOTS` | Trusted provenance roots (C2PA trust roots) |
-| `--provenance-trust-policy` | string | `MNEMOSYNE_PROVENANCE_TRUST_POLICY` | Provenance trust policy |
-| `--provenance-timeout` | float (default `30`s) | `MNEMOSYNE_PROVENANCE_TIMEOUT` | Timeout for provenance verification |
-
-### Multimodal media
-
-| Flag | Choices / Default | Env var | Purpose |
-|---|---|---|---|
-| `--media-extractor-command` (+`--media-extractor-timeout`, default `30`s) | command / float | `MNEMOSYNE_MEDIA_EXTRACTOR_COMMAND` / `_TIMEOUT` | Shell-free media text/feature extractor |
-| `--media-embedding-provider` | `none`\|`command` (default `none`) | `MNEMOSYNE_MEDIA_EMBEDDING_PROVIDER` | Image/audio/video embedding provider |
-| `--media-embedding-command` (+`--media-embedding-timeout`, default `30`s) | command / float | `MNEMOSYNE_MEDIA_EMBEDDING_COMMAND` / `_TIMEOUT` | Shell-free media embedder (`<command> <file>`, JSON stdin) |
-| `--media-embedding-dims` | int (default `1024`) | `MNEMOSYNE_MEDIA_EMBEDDING_DIMS` | Media embedding dimensionality |
-
-### Consolidation strategy providers
-
-Each of these five role passes is pluggable; default is `deterministic`, with a shell-free `command` alternative (`<command> <action>`, JSON stdin) plus a matching `-command` and `-timeout` (default `30`s).
-
-| Flag (provider) | Choices / Default | Env var | Consolidation role |
-|---|---|---|---|
-| `--entity-resolver-provider` | `deterministic`\|`command` | `MNEMOSYNE_ENTITY_RESOLVER_PROVIDER` | `resolver` |
-| `--candidate-extractor-provider` | `deterministic`\|`command` | `MNEMOSYNE_CANDIDATE_EXTRACTOR_PROVIDER` | `extractor` |
-| `--summarizer-provider` | `deterministic`\|`command` | `MNEMOSYNE_SUMMARIZER_PROVIDER` | `summarizer` |
-| `--lesson-distiller-provider` | `deterministic`\|`command` | `MNEMOSYNE_LESSON_DISTILLER_PROVIDER` | `lesson_distiller` |
-| `--skill-inducer-provider` | `deterministic`\|`command` | `MNEMOSYNE_SKILL_INDUCER_PROVIDER` | `skill_inducer` |
-
-### Parametric tier (LoRA / test-time-training adapters)
-
-| Flag | Choices / Default | Env var | Purpose |
-|---|---|---|---|
-| `--parametric-provider` | `local`\|`command` (default `local`) | `MNEMOSYNE_PARAMETRIC_PROVIDER` | Adapter-artifact provider |
-| `--parametric-command` (+`--parametric-timeout`, default `300`s) | command / float | `MNEMOSYNE_PARAMETRIC_COMMAND` / `_TIMEOUT` | Shell-free trainer (`<command> <action>`, JSON stdin) |
-| `--parametric-artifact-store` | path | `MNEMOSYNE_PARAMETRIC_ARTIFACT_STORE` | Adapter artifact store |
-| `--parametric-adapter-kind` | label (default `command-parametric-adapter`) | `MNEMOSYNE_PARAMETRIC_ADAPTER_KIND` | Adapter kind label |
-
-### Signed-session identity & write authority
-
-| Flag | Choices / Default | Env var | Purpose |
-|---|---|---|---|
-| `--session-token` | token | `MNEMOSYNE_SESSION_TOKEN` | Signed Mnemosyne session token binding CLI identity |
-| `--session-secret` | secret | `MNEMOSYNE_SESSION_SECRET` | HMAC secret for token verification (prefer the env var) |
-| `--session-keyring` | JSON / `kid=secret,…` | `MNEMOSYNE_SESSION_KEYRING` | HMAC keyring for signed session tokens |
-| `--session-secret-command` (+`--session-secret-command-timeout`, default `10`s) | command / float | `MNEMOSYNE_SESSION_SECRET_COMMAND` / `_TIMEOUT` | Shell-free session-secret provider |
-| `--session-key-id` | kid | `MNEMOSYNE_SESSION_KEY_ID` | Active key id when issuing keyring-backed tokens |
-| `--session-revoked-key-ids` | csv | `MNEMOSYNE_SESSION_REVOKED_KEY_IDS` | Key ids to reject |
-| `--session-revoked-ids` | csv | `MNEMOSYNE_SESSION_REVOKED_IDS` | Session ids to reject |
-
-A signed session resolves to one of four write roles — **reader, agent, consolidator, operator** — and a `TrustTier` (the `0`–`5` ladder where `0` is most trusted and `3 = NORMAL` is the default floor for belief/branch writes). See **[[Configuration]]** for the complete env-var matrix and **[[Security Privacy and Provenance]]** for the trust model behind these flags.
-
-## Commands by group
-
-Required flags are highlighted per group; run `mneme <command> --help` for the authoritative per-command list.
-
-### Capture & write
-
-`capture` / `ingest` require `--tenant --user --source-type` (and `--content`; `ingest` may use `--file` instead). `--actor` is one of `user`\|`assistant`\|`tool`\|`system`\|`external` (default `user`). The `--role` on writes is one of `reader`\|`agent`\|`consolidator`\|`operator` (default `agent` for assertion/relation/preference).
-
-| Command | Purpose |
-|---|---|
-| `capture` | Ingest a chat/text snippet as evidence |
-| `ingest` | Ingest a file/blob/multimodal payload (`--modality text\|image\|audio\|video\|binary\|multimodal`, with externalization + signed provenance) |
-| `assert` | Write an explicit assertion (subject–predicate–object) |
-| `relation` | Write an explicit graph relation |
-| `preference` | Record a preference; `--category format\|tone\|workflow\|tooling\|domain\|constraint` (required) |
-| `source-sync` | Reconcile human source-of-record statements (default `--role operator`) |
-
-### Retrieve & inspect
-
-`search` / `deep-search` / `explain` require `--tenant --query`; `get` requires `--tenant --id`. `search` also accepts `--min-trust-tier` / `--max-trust-tier` / `--max-sensitivity` (sensitivity is a plain `SMALLINT`; the read ceiling defaults to `max_sensitivity=3`).
-
-| Command | Purpose |
-|---|---|
-| `search` | Hybrid retrieval (fast path) |
-| `deep-search` | Multi-hop retrieval (deep path) |
-| `get` | Fetch evidence/projection by id/cid |
-| `explain` | Retrieve and show adapters, confidence, and provenance CIDs |
-| `export` | Export memory/projections for a tenant |
-| `prefetch` | Anticipatory cache warm |
-
-> A retrieval `Hit` (`models.py`) carries `provenance` (a list of supporting evidence CIDs) and a `kind` ∈ {`evidence`, `assertion`, `relation`, `preference`}. The `source_evidence_cids` field belongs to projection rows (assertions/relations/preferences), **not** to a hit.
-
-### Graph
-
-| Command | Purpose |
-|---|---|
-| `graph-neighbors` | Neighbors of an entity |
-| `graph-query` | Query relations by subject/predicate/object |
-| `graph-timeline` | Temporal view of an entity |
-| `graph-as-of` | Bitemporal "as of T" graph query |
-
-### Correction & belief revision
-
-`forget` requires `--tenant --cid` and accepts `--role` (default `operator`), `--source-trust-tier` (default `0`), and `--erasure-mode tombstone_recompute\|hard_delete_legal`. The ≥2-corroborations deletion rule (`min_corroboration_for_delete`, default `2`) is the §31 RAIL-2 invariant enforced in the engine, **not** a CLI flag; a `hard_delete_legal` request is corroboration-blind. `discard` requires `--branch`.
-
-| Command | Purpose |
-|---|---|
-| `propose` · `confirm` | Propose a candidate belief / confirm it |
-| `correct` | Correct an existing belief |
-| `supersede` | Replace a belief with a newer one |
-| `forget` | Retract evidence by `--cid` (rail-bounded deletion) |
-| `discard` | Discard a branch |
-| `belief-revision-check` | Validate TMS/AGM belief-revision cases (ATMS labels) |
-
-### Branching & consolidation
-
-| Command | Purpose |
-|---|---|
-| `branch` · `merge` | Create a memory branch (`--name`, `--from`/`--from-branch`, free-text `--kind` default `scratch`) / merge branches (`--from-branch`, `--into` default `main`) |
-| `consolidate-once` | Run one consolidation **cycle** — the full `DEFAULT_CONSOLIDATION_PASSES` pipeline (11 role passes), not a single role pass. Takes **no arguments**; the tenant comes from the global `--queue-tenant` |
-| `projection-recompute-once` · `projection-recompute-enqueue` | Recompute affected projections inline / via the queue |
-| `residency-policy` | Inspect/apply residency policy |
-
-### Learning & induction
-
-| Command | Purpose |
-|---|---|
-| `trajectory-log` · `trajectory-record` · `trajectory-attribute` | Log task trajectories / attribute failures |
-| `lesson-induce` · `lesson-propose` · `lesson-promote` · `lesson-search` | Lesson lifecycle |
-| `procedure-induce` · `procedure-propose` · `procedure-validate` · `procedure-promote` · `procedure-search` · `procedure-rollback` | Procedure lifecycle |
-| `outcome-evaluate` | Evaluate an outcome |
-
-### Parametric tier
-
-| Command | Purpose |
-|---|---|
-| `parametric-propose` · `parametric-evaluate` · `parametric-rollback` | Learned promotion-boundary lifecycle (operator-gated) |
-| `parametric-trainer-check` | Validate production trainer evidence |
-
-### User profile
-
-`profile-add` requires `--tenant --user --kind --statement`, where `--kind` is one of `identity`\|`hard_instruction`\|`explicit_preference`\|`inferred_preference`\|`situational_preference`\|`temporary_state`.
-
-| Command | Purpose |
-|---|---|
-| `profile-add` · `profile-context` · `profile-get-relevant` | Build / read the user model |
-| `profile-record-explicit` · `profile-propose-inference` · `profile-correct` | Explicit vs inferred profile updates |
-
-### Working & prospective memory
-
-The **working-memory** commands manage a tenant/session-scoped short-TTL store; the **prospective-memory** commands schedule and fire session-bound *intentions*. Scheduling and working-seed writes are session-authenticated (fail closed on the trust ceiling and write-taint); intention cancellation is owner-bound. Working items are never auto-promoted — `working-promote` runs the protected-regression `PromotionGate`. Five intention trigger types are supported: `exact_time`, `time_window`, `event`, `condition`, `dependency_completion`.
-
-| Command | Purpose |
-|---|---|
-| `working-seed` · `working-query` · `working-expire` | Put a short-TTL working item / list active items / deterministically expire items |
-| `working-promote` | Gated promotion of a working item into durable memory (runs the `PromotionGate`) |
-| `intention-schedule` · `intention-update` · `intention-cancel` | Schedule / mutate / owner-bound-cancel a prospective intention |
-| `intention-evaluate` · `intention-list` | Fire due intentions at a caller-supplied precision/recall operating point / list a tenant's intentions |
-
-### Runtime workers & queue
-
-| Command | Purpose |
-|---|---|
-| `worker-run` | Bounded, supervised job-worker loop (`--max-cycles`, `--idle-exit-after`, `--fail-on-dead`) |
-| `queue-enqueue` · `queue-drain` · `queue-snapshot` | Operate the durable queue |
-
-### Calibration, gate & policy checks
-
-| Command | Purpose |
-|---|---|
-| `eval` | Run the seeded evaluation suite (`run_seed_suite`) — a quick self-test that emits per-case pass/fail |
-| `calibration-tune` | Tune conformal abstention from labeled data |
-| `forgetting-policy-check` | Validate demotion/rehearsal/gist-risk cases (operator-supplied via `--cases`/`--cases-json`) |
-| `gate-case-add` · `gate-case-list` · `gate-suite-check` | Curate & verify the protected gate suite |
-| `policy-ops-check` | Validate shadow policy variants + invariant rails |
-
-### Identity, TLS & sessions
-
-| Command | Purpose |
-|---|---|
-| `session-exchange` | Mint a signed Mnemosyne session from an OIDC token |
-| `idp-jwks-live-check` | Live JWKS/token preflight (no token minted) |
-| `idp-authz-policy-check` · `idp-authz-policy-rollout-check` | Validate / roll out authz policy (roles: reader, agent, consolidator, operator) |
-| `tls-cert-check` · `tls-rotation-plan-check` | Certificate + rotation gates |
-
-### Providers & hosted checks
-
-| Command | Purpose |
-|---|---|
-| `provider-check` | Smoke-test all configured providers (fails closed) |
-| `hosted-llm-check` | Validate hosted extractor/summarizer/etc. endpoints (requires `--hosted-llm-manifest`) |
-| `provenance-trust-check` · `provenance-ops-check` | C2PA trust-root + provenance ops evidence |
-
-### MCP transport soak
-
-The MCP server (`mneme-mcp`) exposes four transports — a deterministic stdio JSON-RPC shim (default), official-SDK stdio (`--sdk`), official-SDK StreamableHTTP (`--sdk-streamable-http`), and hosted HTTP JSON-RPC (`--http`) — plus legacy SSE handling. These soak commands exercise them:
-
-| Command | Purpose |
-|---|---|
-| `mcp-http-soak` | Hosted HTTP JSON-RPC health/contract loop |
-| `mcp-streamable-http-soak` | Official-SDK StreamableHTTP transport soak |
-| `mcp-sse-soak` | Legacy SSE handshake/event soak |
-| `mcp-ops-check` | Validate hosted MCP runtime evidence |
-
-### Production-operations evidence (Tier-B gates)
-
-| Command | Purpose |
-|---|---|
-| `deployment-soak` | Run an allowlisted manifest of preflights (requires `--soak-manifest`, or `MNEMOSYNE_DEPLOYMENT_SOAK_MANIFEST`; shell-free). The allowlist is `DEPLOYMENT_SOAK_COMMANDS` (**29 commands**) |
-| `release-audit` | Second-stage release gate over the **29-command** `PRODUCTION_RELEASE_REQUIRED_COMMANDS` (requires production-validated evidence) |
-| `production-evidence-verify` | Verify retained production evidence — takes a **positional `bundle_dir`** (not `--bundle`), preferably with `--fingerprint-record` |
-| `auth-ops-check` · `worker-ops-check` · `retrieval-ops-check` · `privacy-ops-check` · `consolidation-ops-check` · `multimodal-ops-check` · `tls-lifecycle-ops-check` · `ops-dashboard-check` | Subsystem-specific production-evidence bundles |
-| `ops-report` | Static observability dashboard with an `ok` tripwire |
-
-> The current `PRODUCTION_RELEASE_REQUIRED_COMMANDS` profile contains 29 commands and includes `postgres-role-check`. Treat older command-count references as historical.
-
-> **Redaction guarantee.** The `*-ops-check`, `*-soak`, `deployment-soak`, `release-audit`, and `production-evidence-verify` commands operate on **redacted evidence bundles** — they never echo tokens, keys, queries, embeddings, or PII. They prove a *deployment* (not just the code) is correct, which is the Tier-B evidence path described in **[[Roadmap and Status]]**.
-
-## Consolidation pipeline (what `consolidate-once` runs)
-
-`consolidate-once` and the `consolidate_evidence` background job both execute `worker.run_once(CONSOLIDATE_EVIDENCE_JOB)`, which runs the full `DEFAULT_CONSOLIDATION_PASSES` sequence in this exact order, bounded by the mutation-rail budget and the §31 RAIL-7 cadence rail (`[5 steps, 24h]`). Only `belief_reviser` runs per-candidate (each candidate is gated by `run_job` + the promotion gate); `extractor` and `resolver` each run once over the prioritized evidence set.
-
-```mermaid
-flowchart LR
-    A["replayer"] --> B["extractor"]
-    B --> C["resolver"]
-    C --> D["belief_reviser"]
-    D --> E["skill_inducer"]
-    E --> F["lesson_distiller"]
-    F --> G["summarizer"]
-    G --> H["forgetter"]
-    H --> I["embedder"]
-    I --> J["promotion_gate"]
-    J --> K["user_model_updater"]
-```
-
-See **[[Memory Pipelines]]** for the role→provider defaults and **[[Background Jobs and Lifecycle]]** for the `queued → running → {complete | retry | dead}` job-queue lifecycle.
-
-## Worked examples
-
-```bash
-# Capture + retrieve (local backend, default)
-mneme capture --tenant t --user u --source-type chat --content "Prefer Postgres." --trust-tier 0
-mneme search  --tenant t --query "preferred database"
-
-# Ingest a file with a modality + provenance, then inspect adapters/CIDs
-mneme ingest --tenant t --user u --source-type upload \
-  --file ./notes.md --modality text --media-type text/markdown
-mneme explain --tenant t --query "preferred database"
-
-# Postgres-backed retrieval with hosted HTTP embedding/reranker (embedding service on :8000)
-mneme --backend postgres \
-  --embedding-provider http --embedding-url http://127.0.0.1:8000/embed \
-  --reranker-provider  http --reranker-url  http://127.0.0.1:8000/rerank \
-  search --tenant t --query "preferred database"
-
-# Session-bound write (signed-session identity)
-MNEMOSYNE_SESSION_SECRET="$S" mneme --session-token "$TOKEN" \
-  assert --tenant t --subject Mnemosyne --predicate has --object "session-bound writes"
-
-# Branch, then run one consolidation cycle (full 11-pass pipeline).
-# consolidate-once takes the tenant from the GLOBAL --queue-tenant, never a subcommand flag.
-mneme branch --name experiment --from main --tenant t
-mneme --backend postgres --queue-tenant t consolidate-once
-
-# Supervised worker loop against the durable Postgres queue
-mneme --backend postgres --queue-backend postgres --queue-tenant t \
-  worker-run --max-cycles 20 --idle-exit-after 2 --fail-on-dead
-
-# Quick self-test + a Tier-B subsystem evidence bundle
-mneme eval
-mneme auth-ops-check
-```
-
-## Related pages
-
-- [[Getting Started]] — install and first run
-- [[Configuration]] — full flag/env-var matrix
-- [[MCP Server and Tools]] — the agent-facing tool surface
-- [[Memory Pipelines]] — consolidation passes and providers
-- [[Engine Internals]] — `route()`, retrieval adapters, and belief revision
-- [[Security Privacy and Provenance]] — roles, trust tiers, and the read ceiling
-- [[Background Jobs and Lifecycle]] — queue and job kinds
-- [[Roadmap and Status]] — SLOs and Tier-B evidence
+These values come from the stock parser with an empty Mnemosyne environment. A dash means the parser supplies no value. The runtime may still resolve settings from a profile, the environment or a provider. A default for a PostgreSQL provider does not switch the storage engine to PostgreSQL.
+
+| Option | Accepted values | Parser default |
+| --- | --- | --- |
+| `--backend` | `local` · `postgres` · `sqlite` | `local` |
+| `--store` | Value | `.mnemosyne/store.json` |
+| `--evaluation-read-only` | Switch | `false` |
+| `--postgres-dsn` | Value | — |
+| `--postgres-require-safe-role` | Switch | `false` |
+| `--queue-backend` | `local` · `postgres` · `sqlite` | `local` |
+| `--queue-tenant` | Value | `system` |
+| `--object-store` | Value | — |
+| `--object-store-backend` | `local` · `s3` | `local` |
+| `--object-store-encryption` | `none` · `aesgcm` | `none` |
+| `--object-key-store` | Value | — |
+| `--object-key-provider` | `json` · `command` | `json` |
+| `--object-key-command` | Value | — |
+| `--object-key-timeout` | Number | `30` |
+| `--allowed-residency` | Value | — |
+| `--runtime-residency` | Value | — |
+| `--allowed-residency-transfer` | Value | `[]` |
+| `--require-runtime-residency` | Switch | `false` |
+| `--embedding-provider` | `local` · `http` · `auto` | `local` |
+| `--embedding-url` | Value | — |
+| `--embedding-model` | Value | — |
+| `--embedding-model-revision` | Value | — |
+| `--embedding-api-key` | Value | — |
+| `--embedding-dims` | Integer | — |
+| `--embedding-cache-size` | Integer | `8192` |
+| `--embedding-cache-path` | Value | — |
+| `--embedding-cache-ttl-seconds` | Number | `86400` |
+| `--embedding-cache-scope` | Value | `default` |
+| `--reranker-provider` | `local` · `http` · `auto` | `local` |
+| `--reranker-url` | Value | — |
+| `--reranker-model` | Value | — |
+| `--reranker-api-key` | Value | — |
+| `--passage-index` | Value | — |
+| `--passage-chat-url` | Value | — |
+| `--passage-chat-model` | Value | — |
+| `--passage-chat-api-key-env` | Value | — |
+| `--passage-chat-reasoning-effort` | Value | — |
+| `--passage-embedding-url` | Value | — |
+| `--passage-embedding-model` | Value | — |
+| `--passage-embedding-api-key-env` | Value | — |
+| `--passage-embedding-dims` | Integer | `1024` |
+| `--passage-rerank-top` | Integer | `0` |
+| `--passage-rerank-model` | Value | — |
+| `--passage-rerank-reasoning-effort` | Value | — |
+| `--passage-second-hop` | Switch | `false` |
+| `--passage-recognition-filter` | Switch | `false` |
+| `--retrieval-timeout` | Number | `30` |
+| `--lexical-provider` | `postgres` · `command` | `postgres` |
+| `--lexical-command` | Value | — |
+| `--lexical-backend` | Value | `postgres-fts` |
+| `--graph-provider` | `postgres` · `command` | `postgres` |
+| `--graph-command` | Value | — |
+| `--graph-backend` | Value | `postgres-recursive-ppr` |
+| `--c2pa-tool` | Value | — |
+| `--trusted-provenance-issuer` | Value | `[]` |
+| `--trusted-provenance-root` | Value | `[]` |
+| `--provenance-trust-policy` | Value | — |
+| `--provenance-timeout` | Number | `30` |
+| `--media-extractor-command` | Value | — |
+| `--media-extractor-timeout` | Number | `30` |
+| `--max-ingest-bytes` | Integer | `33554432` |
+| `--entity-resolver-provider` | `deterministic` · `command` · `http` | `deterministic` |
+| `--entity-resolver-command` | Value | — |
+| `--entity-resolver-url` | Value | — |
+| `--entity-resolver-api-key-env` | Value | — |
+| `--entity-resolver-timeout` | Number | `30` |
+| `--proposal-provider-class` | `local` · `frontier` | `local` |
+| `--proposal-provider-retention` | `zero_retention` · `retentive` | `zero_retention` |
+| `--proposal-provider-region` | Value | — |
+| `--proposal-evidence-window-chars` | Integer | `0` |
+| `--candidate-extractor-provider` | `deterministic` · `command` · `http` | `deterministic` |
+| `--candidate-extractor-command` | Value | — |
+| `--candidate-extractor-url` | Value | — |
+| `--candidate-extractor-api-key-env` | Value | — |
+| `--candidate-extractor-timeout` | Number | `30` |
+| `--summarizer-provider` | `deterministic` · `command` · `http` | `deterministic` |
+| `--summarizer-command` | Value | — |
+| `--summarizer-url` | Value | — |
+| `--summarizer-api-key-env` | Value | — |
+| `--summarizer-timeout` | Number | `30` |
+| `--lesson-distiller-provider` | `deterministic` · `command` · `http` | `deterministic` |
+| `--lesson-distiller-command` | Value | — |
+| `--lesson-distiller-url` | Value | — |
+| `--lesson-distiller-api-key-env` | Value | — |
+| `--lesson-distiller-timeout` | Number | `30` |
+| `--skill-inducer-provider` | `deterministic` · `command` · `http` | `deterministic` |
+| `--skill-inducer-command` | Value | — |
+| `--skill-inducer-url` | Value | — |
+| `--skill-inducer-api-key-env` | Value | — |
+| `--skill-inducer-timeout` | Number | `30` |
+| `--media-embedding-provider` | `none` · `command` | `none` |
+| `--media-embedding-command` | Value | — |
+| `--media-embedding-dims` | Integer | `1024` |
+| `--media-embedding-timeout` | Number | `30` |
+| `--parametric-artifact-store` | Value | — |
+| `--parametric-provider` | `local` · `command` | `local` |
+| `--parametric-command` | Value | — |
+| `--parametric-adapter-kind` | Value | `command-parametric-adapter` |
+| `--parametric-timeout` | Number | `300` |
+| `--session-token` | Value | — |
+| `--session-secret` | Value | — |
+| `--session-keyring` | Value | — |
+| `--session-secret-command` | Value | — |
+| `--session-secret-command-timeout` | Number | `10` |
+| `--session-key-id` | Value | — |
+| `--session-revoked-key-ids` | Value | — |
+| `--session-revoked-ids` | Value | — |

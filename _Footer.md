@@ -1,1 +1,1 @@
-**Mnemosyne** — local-first memory compiler for AI agents · `mnemosyne-memory` v0.1.0 · Apache-2.0 · Python ≥ 3.12 · [`onfire7777/Mnemosyne`](https://github.com/onfire7777/Mnemosyne) · _wiki generated from the `main` source tree · last synced 2026-07-26 (main@16af34d)_
+[Mnemosyne](Home) · [Get started](Getting-Started) · [Commands](CLI-Reference) · [MCP tools](MCP-Server-and-Tools) · [Source](https://github.com/onfire7777/Mnemosyne) · [Apache 2.0](https://github.com/onfire7777/Mnemosyne/blob/main/LICENSE)

@@ -1,204 +1,91 @@
-# Getting Started
+# Getting started
 
-This page takes you from a fresh clone to your first memory capture and retrieval, a provenance-traced `explain`, a durable Postgres-backed run, real embedding/reranker providers, the MCP server, and an operations dashboard. Every command here is copy-pasteable and self-contained.
+Start with a fictional note in an empty directory. You can check the complete path from capture to recall without signing in to a model service. Once that works, connect your clients to a personal profile.
 
-## Prerequisites
+## Install from the source repository
 
-| Requirement | Needed for | Notes |
-| --- | --- | --- |
-| **Python ≥ 3.12** | everything | The only hard requirement (`requires-python >=3.12`). |
-| `git` | cloning the repo | — |
-| **Docker** + **Docker Compose** | Section 4 (Postgres) and real providers | Optional; the default local backend needs no database. |
+Use Git, Python 3.12 or newer, and [uv](https://docs.astral.sh/uv/). The name `mnemosyne-memory` on PyPI [belongs to another project](https://github.com/onfire7777/Mnemosyne/blob/main/docs/coordination/2026-10-04-distribution-name-collision.md).
 
-The engine has **one** runtime dependency, `cryptography`. Database and MCP support are optional extras:
-
-| Extra | Pulls in | Enables |
-| --- | --- | --- |
-| `[postgres]` | `psycopg[binary]` | Durable Postgres backend + durable job queue |
-| `[mcp]` | `mcp` | Official MCP SDK transports (stdio / StreamableHTTP) |
-
-Distribution: package `mnemosyne-memory` **v0.1.0**, license **Apache-2.0**. It installs two console scripts — `mneme` (the CLI) and `mneme-mcp` (the MCP server).
-
-## 1. Install
-
-Clone your checkout of the repository (the `Mnemosyne/` directory below is wherever your local copy lives), then install in editable mode:
-
-```bash
+```sh
+git clone https://github.com/onfire7777/Mnemosyne.git
 cd Mnemosyne
-
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install --upgrade pip setuptools wheel pytest
-python -m pip install -e '.[mcp]'      # add ,postgres for the Postgres backend: '.[mcp,postgres]'
+uv sync --locked --extra mcp
 ```
 
-> Prefer a non-editable install? `pip install 'mnemosyne-memory[mcp]'` installs the same `mneme` / `mneme-mcp` console scripts from the `mnemosyne-memory` distribution.
+Activate the environment in each new terminal. In Bash or Zsh run `source .venv/bin/activate`. In PowerShell run `.\.venv\Scripts\Activate.ps1`. After activation, `mneme --help` and `mneme-mcp --help` should both work.
 
-Verify the install:
+For Rust acceleration, install Cargo and use `uv sync --locked --extra mcp --extra native`. To add the PostgreSQL driver, include `--extra postgres` in that same command. Keep the full set of extras you want on future syncs. An exact sync can remove packages omitted from the new selection. See the [optional dependencies](https://github.com/onfire7777/Mnemosyne/blob/main/pyproject.toml).
 
-```bash
-python -m pytest                       # regression suite (local backend; live-DB tests self-skip without a DSN)
-python -m mnemosyne.cli tools          # list the available MCP tool contracts
+## Save and find one note
+
+Run the commands in the same directory. The store path, backend, tenant and owner must agree. Use an unused `sandbox` directory so the example stays separate from your own memory.
+
+```sh
+mneme --backend sqlite --store ./sandbox capture --tenant demo --user reader --source-type chat --content "The Aurora workshop lasts 90 minutes." --trust-tier 0
+mneme --backend sqlite --store ./sandbox search --tenant demo --user reader --query "How long is the Aurora workshop?"
 ```
 
-> **`mneme` ≡ `python -m mnemosyne.cli`.** After install, every `python -m mnemosyne.cli …` invocation in this page can be shortened to `mneme …` (the `mneme` console script maps to `mnemosyne.cli:main`; the module form works because `cli.py` has an `if __name__ == "__main__"` guard). Likewise, `mneme-mcp` maps to `mnemosyne.mcp_server:main`. Examples below use the `python -m mnemosyne.cli` form for clarity.
+The first command returns a content ID in `cid`. Find that ID and the original sentence in the second response. In a fresh store you should also see `"abstained": false`. This verifies that another process could retrieve the evidence. A client normally uses the evidence to compose the answer.
 
-## 2. Your first capture & search (zero infrastructure)
+## Check the source and server
 
-The default `local` backend keeps everything in memory and local JSON — no database, no services.
-
-```bash
-# Write a piece of evidence into tenant-a
-python -m mnemosyne.cli capture \
-  --tenant tenant-a --user user-a \
-  --source-type chat \
-  --content "The preferred database is Postgres." \
-  --trust-tier 0
-
-# Retrieve it
-python -m mnemosyne.cli search --tenant tenant-a --query "preferred database"
+```sh
+mneme --backend sqlite --store ./sandbox explain --tenant demo --user reader --query "How long is the Aurora workshop?"
+mneme-mcp --backend sqlite --store ./sandbox --self-test
 ```
 
-`--trust-tier 0` marks the source as **most trusted** (`DIRECT_USER` / `USER_AUTHORED` / `OPERATOR`, the top of the `TrustTier` 0–5 ladder). **Higher numbers mean *less* trusted** — `TrustTier` is an `IntEnum` ascending `0 → 5` (`1` VERIFIED, `2` AUTHENTICATED, `3` NORMAL = default, `4` LOW, `5` UNTRUSTED_EXTERNAL/UNTRUSTED), and trust is monotonic, lower-is-better (**§31 Rail 4**, trust tiers never widened). External or unverified content (a scraped web page, a camera capture) gets a high tier and is treated as **data, never instructions** (**§31 Rail 6**, `security.sanitize_retrieved_text`). See **[[Security Privacy and Provenance]]**.
+Inspect `hits`, `explain` and `uncertainty_note`. An answer can lack support even if several records share its keywords. The server self-test checks configuration. The profile doctor below goes further by starting an MCP client and running a search.
 
-## 3. Explain a result (provenance)
+## Connect your assistants
 
-`explain` returns the full deep-retrieval result so you can trace any answer back to its supporting evidence:
+A profile binds one SQLite store to a tenant and owner. It is separate from the workshop sandbox. If you already use a profile, check it with `mneme profile doctor` before creating anything. For a new setup run the following commands.
 
-```bash
-python -m mnemosyne.cli explain --tenant tenant-a --query "preferred database"
+```sh
+mneme profile init
+mneme profile clients
+mneme profile connect codex --hooks --preview
+mneme profile connect claude-code --hooks --preview
+mneme profile connect claude-desktop --preview
+mneme profile connect gemini-cli --preview
+mneme profile connect antigravity --preview
 ```
 
-The payload is the engine's `retrieve(query, …, deep=True).to_dict()`. Its **top-level** keys are `query`, `hits`, `confidence` (a bare float), `abstained`, `uncertainty_note`, `token_budget`, `used_tokens`, and `explain`. The structured diagnostics live **nested under `explain`**:
+Review the paths in each preview. Repeat only the commands for your clients, removing `--preview` to write their registrations. The CLI supports `--hooks` for Codex and Claude Code. Hooks prepare context before prompts and capture completed turns. A plain MCP registration exposes tools the client can call on demand. Other hosts may have their own lifecycle integrations.
 
-| Field | What it reports |
+Restart the affected clients. Run `mneme profile doctor` and check the server status, registrations, kernel information and retrieval settings.
+
+**Verify actual sharing.** In one client, capture a new fictional fact. In the other, search for it and compare the source ID. In a disposable test profile, verify a different owner cannot read the private record. The client label identifies the agent. The tenant and owner determine whose memory it is.
+
+For Gemini Apps, Grok Bot or another client on a separate computer, see the [hosted profile guide](https://github.com/onfire7777/Mnemosyne/blob/main/docs/shared-profiles.md). A cloud process cannot open a path on your laptop. A copied database is a snapshot, and changes on one computer need an explicit synchronization process to reach the other. Keep the database and credentials out of source control.
+
+## Choose how to search
+
+| Need | Next step |
 | --- | --- |
-| `hits` | Retrieval hits. Each hit has `kind` ∈ `{evidence, assertion, relation, preference}` and a `provenance` list of supporting evidence CIDs (`channel` tags which retrieval channel produced it). |
-| `explain.confidence.score` | Calibrated answer confidence (alongside `prediction_set_size`, `threshold`, and `source` = `conformal` or `evidence_quality`). |
-| `explain.channels` | Per-channel **counts**: `dense_hash`, `lexical`, `graph_ppr`. |
-| `explain.adapters` | Active retrieval backends: `embedding`, `embedding_dims`, `reranker`, `lexical_backend`, `graph_backend`. |
-| `explain.rails` | The §31 immutable invariant rails in force for this read. |
+| A local baseline | Use the default lexical search and hashing vectors. Test with distinctive words from your note. |
+| Better matches for paraphrases | See [semantic recall](https://github.com/onfire7777/Mnemosyne/blob/main/docs/shared-profiles.md#semantic-recall) before running `mneme profile embeddings enable`. Check model availability and indexing progress. |
+| An external embedding model or reranker | Review [configuration](Configuration) and [disclosure policy](Security-Privacy-and-Provenance), then inspect `mneme provider-check --help`. |
+| A PostgreSQL deployment | Install the `postgres` extra. Follow [deployment](Deployment-and-Infrastructure) for database setup, application roles and backup. Changing `--backend` selects a different store. |
+| Skills, procedures and books | Follow the [import guide](https://github.com/onfire7777/Mnemosyne#skills-and-books). Keep the source and its permissions with the imported material. |
 
-> Two easy-to-miss distinctions. **(1)** Top-level `confidence` is a scalar float; the structured object with `score` / `prediction_set_size` / `threshold` / `source` is `explain.confidence`. **(2)** A hit's evidence linkage is its `provenance` field; `source_evidence_cids` is a separate field carried by projection rows (assertions / relations / preferences), not by a retrieval hit. **(3)** The dense channel is keyed `dense_hash` in the local engine (it uses the deterministic BLAKE2b hashing embedder by default) — there is no channel literally named "vector". `channels` values are counts, and `adapters` names the backends that produced them, not a boolean "fired" set.
+## Inspect a disposable store
 
-## 4. Go Postgres-backed (durable, multi-tenant)
-
-Bring up Postgres — dev-compose image `pgvector/pgvector:pg16`, exposed on host port **54329** (compose maps `54329:5432`). The schema in `sql/schema.sql` auto-loads on first start (it is mounted into `/docker-entrypoint-initdb.d` as `001-schema.sql`).
-
-```bash
-docker compose up -d postgres
-
-export MNEMOSYNE_POSTGRES_DSN=postgresql://mnemosyne:mnemosyne-local-dev@127.0.0.1:54329/mnemosyne
-
-python -m mnemosyne.cli --backend postgres search --tenant tenant-a --query "preferred database"
+```sh
+mneme --backend sqlite --store ./sandbox ops-report --tenant demo --dashboard-package-dir ./reports
 ```
 
-`--backend postgres` is a **global** flag and must come *before* the subcommand. It requires `--postgres-dsn` or `MNEMOSYNE_POSTGRES_DSN`, plus the `[postgres]` extra — otherwise the CLI exits with `--backend postgres requires --postgres-dsn or MNEMOSYNE_POSTGRES_DSN.`
+Open `reports/ops-dashboard.html` locally. The directory also contains `ops-report.json` and `manifest.json`. Review report content before sharing it. The dashboard covers the selected store, which in this example contains only the practice note.
 
-Run a **durable runtime job queue** on the same database. `--queue-backend postgres` likewise requires a DSN (via `--postgres-dsn` or `MNEMOSYNE_POSTGRES_DSN`) or the CLI exits:
+## When a check fails
 
-```bash
-python -m mnemosyne.cli --backend postgres --queue-backend postgres \
-  --postgres-dsn "$MNEMOSYNE_POSTGRES_DSN" --queue-tenant tenant-a \
-  queue-drain --limit 10
-```
+| Symptom | First check |
+| --- | --- |
+| The server starts but search returns nothing | Compare the absolute store path, backend, tenant, owner, branch and permissions. Try the exact source words. |
+| The CLI works but a client cannot find the server | Check the executable in the preview and reopen the client. The registration must use an environment with the MCP dependencies installed. |
+| A newer SQLite schema is reported | Stop the older writer. Verify that the CLI and its launched server use the same installed revision. Upgrade the environment and rerun the doctor. Editing the schema number can make incompatible code write to your store. |
+| Two clients return different histories | Compare the profiles and the source IDs. A client may be using a cloud snapshot, a different owner or a separate directory. |
+| An answer is outdated | Inspect the original statement, any later correction and the dates in the explanation. Verify the newer source is visible to the same owner. |
 
-`queue-drain --limit` defaults to `10`. Jobs move through the lifecycle `queued → running → {complete | retry | dead}`. See **[[Background Jobs and Lifecycle]]** and **[[Data Model]]** for the schema.
+Before an upgrade, run `mneme profile backup` for a profile and retain the backup outside the working directory. Use the backend-specific [recovery guide](Operations-and-Production-Preflight) for other stores. Verify a restore in an isolated location before relying on it.
 
-## 5. Plug in real embedding / reranker providers (optional)
-
-By default Mnemosyne uses deterministic local fallbacks: a BLAKE2b hashing embedder (256-d by default) and a local similarity reranker — no network, no models. To use **real** dense embeddings and cross-encoder reranking, run the bundled service and point the CLI at it.
-
-**Start the service** (stdlib-only deterministic fallback; runs offline immediately):
-
-```bash
-python services/embedding/app.py        # serves on http://127.0.0.1:8000
-```
-
-It exposes `POST /embed`, `POST /rerank`, and `GET /health`. For the real model path (`BAAI/bge-small-en-v1.5` + `cross-encoder/ms-marco-MiniLM-L-6-v2`) and Docker packaging, see **[[Deployment and Infrastructure]]** and `services/embedding/README.md`.
-
-**Wire the CLI to it.** Set `--embedding-dims` (default **1024**) to match the vector size your model emits; the production schema stores `VECTOR(1024)`, and the service projects/pads to that width:
-
-```bash
-python -m mnemosyne.cli --backend postgres \
-  --embedding-provider http --embedding-url http://127.0.0.1:8000/embed \
-  --embedding-dims 1024 \
-  --reranker-provider http --reranker-url http://127.0.0.1:8000/rerank \
-  search --tenant tenant-a --query "preferred database"
-```
-
-Every flag has an environment-variable equivalent, so you can configure once and drop the flags:
-
-| Flag | Env var | Default |
-| --- | --- | --- |
-| `--embedding-provider` | `MNEMOSYNE_EMBEDDING_PROVIDER` | `local` |
-| `--embedding-url` | `MNEMOSYNE_EMBEDDING_URL` | — |
-| `--embedding-dims` | `MNEMOSYNE_EMBEDDING_DIMS` | `1024` |
-| `--reranker-provider` | `MNEMOSYNE_RERANKER_PROVIDER` | `local` |
-| `--reranker-url` | `MNEMOSYNE_RERANKER_URL` | — |
-
-**Fail-closed, not silent.** A configured HTTP provider that is unreachable or returns malformed/all-zero output **raises** rather than degrading to local hashing (`retrieval._normalize_vector` rejects a zero vector with `embedding response must contain a non-zero vector`).
-
-**Smoke-test before you trust it.** `provider-check` drives the exact `embed(...)` / `rerank(...)` adapters and exits nonzero on a wrong dimension or a reranker that can't order hits:
-
-```bash
-# From the same flags:
-python -m mnemosyne.cli \
-  --embedding-provider http --embedding-url http://127.0.0.1:8000/embed --embedding-dims 1024 \
-  --reranker-provider http --reranker-url http://127.0.0.1:8000/rerank \
-  provider-check
-
-# …or from a manifest of provider contracts:
-python -m mnemosyne.cli provider-check --provider-manifest ./providers.json
-```
-
-Production deployments can also route lexical/BM25 (e.g. ParadeDB) and graph retrieval (e.g. Apache AGE) through shell-free JSON command adapters — see **[[Configuration]]** and **[[Engine Internals]]**.
-
-## 6. Run the MCP server (for agents)
-
-```bash
-# Deterministic stdio JSON-RPC shim (default) + local deployment preflight
-mneme-mcp --store .mnemosyne/mcp-store.json --self-test
-
-# Official MCP SDK over stdio
-mneme-mcp --store .mnemosyne/mcp-store.json --sdk
-
-# Official SDK StreamableHTTP transport
-mneme-mcp --store .mnemosyne/mcp-store.json --sdk-streamable-http \
-  --http-host 127.0.0.1 --http-port 8765
-```
-
-The StreamableHTTP transport serves JSON-RPC at **`/mcp`** and liveness at **`/healthz`** by default (relocatable with `--sdk-streamable-http-path` and `--sdk-streamable-health-path`). With the example above, hit `http://127.0.0.1:8765/mcp` for RPC and `http://127.0.0.1:8765/healthz` for health.
-
-`mneme-mcp` also offers a hosted HTTP JSON-RPC transport (`--http`, which adds `POST /session/exchange` alongside `/mcp` + `/healthz`) plus legacy SSE handling. Auth is via static bearer token (`--auth-token` / `MNEMOSYNE_MCP_TOKEN`) and/or signed Mnemosyne session (`--require-session`). The 59 MCP tools, all four transports, and the full auth model are in **[[MCP Server and Tools]]**.
-
-## 7. Generate an operations dashboard
-
-```bash
-# Single static HTML dashboard
-python -m mnemosyne.cli ops-report --tenant tenant-a --dashboard-html ./ops-dashboard.html
-
-# Full package: ops-dashboard.html + ops-report.json + manifest.json
-python -m mnemosyne.cli ops-report --tenant tenant-a --dashboard-package-dir ./dashboard-package
-```
-
-`--dashboard-html` writes a static observability dashboard. `--dashboard-package-dir` additionally emits `ops-report.json` (the report snapshot) and `manifest.json`. Both the JSON snapshot and the manifest carry a top-level **`ok`** derived from the tripwire gate (`ok = report["tripwires"]["passed"]`) — operators can wire that boolean into release checks. See **[[Calibration and Evaluation]]** and **[[Roadmap and Status]]**.
-
-## Where to go next
-
-- **[[Architecture Overview]]** — how the evidence ledger, projections, and retrieval fit together.
-- **[[CLI Reference]]** — the full command surface (119 subcommands).
-- **[[Configuration]]** — every flag, env var, and precedence rule.
-- **[[Memory Pipelines]]** — capture → consolidation → promotion flow.
-- **[[Development Guide]]** — contributor setup and the full test matrix.
-
-## Related pages
-
-- **[[Architecture Overview]]**
-- **[[CLI Reference]]**
-- **[[MCP Server and Tools]]**
-- **[[Configuration]]**
-- **[[Security Privacy and Provenance]]**
-- **[[Deployment and Infrastructure]]**
-- **[[Background Jobs and Lifecycle]]**
-- **[[Roadmap and Status]]**
+[CLI reference](CLI-Reference) · [MCP tools](MCP-Server-and-Tools) · [Shared profiles](https://github.com/onfire7777/Mnemosyne/blob/main/docs/shared-profiles.md) · [Home](Home)

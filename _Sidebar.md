@@ -1,24 +1,25 @@
-### Mnemosyne
+**[Mnemosyne](Home)**
 
-**Overview**
-- [[Home]]
-- [[Getting Started]]
-- [[Glossary]]
+- [Getting started](Getting-Started)
+- [Shared profiles](https://github.com/onfire7777/Mnemosyne/blob/main/docs/shared-profiles.md)
+- [Configuration](Configuration)
+- [CLI reference](CLI-Reference)
+- [MCP server and tools](MCP-Server-and-Tools)
 
-**Design & Internals**
-- [[Architecture Overview]]
-- [[Data Model]]
-- [[Memory Pipelines]]
-- [[Engine Internals]]
-- [[Security Privacy and Provenance]]
-- [[Background Jobs and Lifecycle]]
-- [[Calibration and Evaluation]]
+**How memory works**
 
-**Build & Operate**
-- [[CLI Reference]]
-- [[MCP Server and Tools]]
-- [[Configuration]]
-- [[Deployment and Infrastructure]]
-- [[Operations and Production Preflight]]
-- [[Development Guide]]
-- [[Roadmap and Status]]
+- [Architecture](Architecture-Overview)
+- [Data model](Data-Model)
+- [Capture and recall](Memory-Pipelines)
+- [Storage engines](Engine-Internals)
+- [Security and privacy](Security-Privacy-and-Provenance)
+- [Background jobs](Background-Jobs-and-Lifecycle)
+- [Calibration and evaluation](Calibration-and-Evaluation)
+
+**Run and improve Mnemosyne**
+
+- [Deployment](Deployment-and-Infrastructure)
+- [Production checks](Operations-and-Production-Preflight)
+- [Development guide](Development-Guide)
+- [Roadmap and status](Roadmap-and-Status)
+- [Glossary](Glossary)
