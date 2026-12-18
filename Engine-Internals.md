@@ -64,6 +64,8 @@ The [shared pipeline](https://github.com/onfire7777/Mnemosyne/blob/main/src/mnem
 ### What can be reused
 
 - A lexical index can share term counts for identical text while preserving each document’s position. Duplicate passages may have different owners or citations.
+- The Rust passage index can reuse token counts when only the capitalization of a speaker label changes. The user and assistant still have separate passages. An assistant’s suggestion cannot become evidence of what the user said this way.
+- New PostgreSQL stores reserve space on each evidence page. When a read changes access metadata and the updated row still fits, PostgreSQL can often keep the existing index entries. [Existing stores](https://github.com/onfire7777/Mnemosyne/blob/main/docs/ENGINE-CONTRACT.md#postgresql-upgrade-checks) can keep their original layout.
 - A stored embedding is meaningful in its model space. Changing providers can require a backfill. Check the [provider guide](https://github.com/onfire7777/Mnemosyne/blob/main/docs/local-retrieval-providers.md) before comparing scores across configurations.
 - SQLite can reuse an authorized projection while the underlying snapshot is valid. Replacing a source, changing its policy or crossing an expiry boundary can change what a query may return.
 - A passage index records text digests and document positions. A load checks the cache and matches it to the requested passages. A verified prefix can be extended. A mismatch requires rebuilding from readable evidence.

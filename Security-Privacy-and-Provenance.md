@@ -26,6 +26,12 @@ A source's classification depends on the ingestion path. For example, `turn_trus
 
 A high similarity score cannot override an ownership restriction. Check visibility on **every** source used by a derived answer. If a watch's name is visible but the note linking that name to a brand is restricted, the link cannot justify showing the brand. [Retrieval reliability](https://github.com/onfire7777/Mnemosyne/blob/main/docs/retrieval-reliability.md) describes correction handling, multi-hop lookup, time and cache behavior.
 
+### When access changes during an answer
+
+Suppose you delete a note while a model is planning its next search. [Grounded reflection](https://github.com/onfire7777/Mnemosyne/blob/main/docs/reflect.md#grounding-and-current-limits) checks the evidence again before using that follow-up query. If access has changed, the controller withholds the answer and clears the context, queries and source identifiers it would have returned.
+
+The check includes supporting material the final answer did not cite. Removing access to a summary also matters when its original note is still visible. Text already sent to a provider remains subject to that provider’s retention settings.
+
 ## Write authority and prompt injection
 
 The roles are `reader`, `agent`, `consolidator` and `operator`. The [write policy](https://github.com/onfire7777/Mnemosyne/blob/main/src/mnemosyne/security.py) checks the requested operation, destination, source trust, role, destructive intent and capability tags. Tainted content carries no write authority. Candidate promotion, pruning and certain inferred writes require the consolidator or operator role.
