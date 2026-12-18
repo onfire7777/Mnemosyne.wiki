@@ -30,6 +30,8 @@ uv run --no-sync mneme --backend postgres search --tenant demo --user demo-user 
 
 An empty result is expected on a fresh database. Changing the backend leaves the old store in place. For a move, review `mneme store migrate --help` and test with an empty destination. For recoverability, keep PostgreSQL backups and any external objects, keys and configuration needed to read the restored data. See [how the engines differ](Engine-Internals).
 
+Before opening an older database, check the tenant policies on `observations` and `knowledge_pages`. A complete set of indexes alone cannot establish that access is restricted. Review any customized policies with the schema owner before running migrations. The [upgrade guide](https://github.com/onfire7777/Mnemosyne/blob/main/docs/ENGINE-CONTRACT.md#postgresql-upgrade-checks) explains when the engine can repair a missing policy and when an operator needs to intervene.
+
 ## Local provider checks
 
 The [provider stack](https://github.com/onfire7777/Mnemosyne/blob/main/infra/docker-compose.providers.yml) runs Keycloak, Vault and a C2PA helper. Follow the [prerequisites and environment setup](https://github.com/onfire7777/Mnemosyne/blob/main/infra/README.md) in a disposable development environment. Use separate test credentials.

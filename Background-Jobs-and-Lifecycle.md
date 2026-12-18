@@ -39,6 +39,8 @@ The CLI has three queue choices. `local` uses the runtime state when available, 
 
 The [handler registry](https://github.com/onfire7777/Mnemosyne/blob/main/src/mnemosyne/jobs.py), [queue implementations](https://github.com/onfire7777/Mnemosyne/blob/main/src/mnemosyne/queue.py) and [consolidation worker](https://github.com/onfire7777/Mnemosyne/blob/main/src/mnemosyne/consolidation.py) are the runtime references. Individual host integrations may also schedule maintenance outside this CLI worker.
 
+Consolidation limits how many active facts it can supersede and how much memory it can prune in one pass. SQLite and PostgreSQL read both sets from one snapshot. If another client erases a source during the check, the two limits reflect the same side of that change. Erased evidence and retired summaries do not count as active memory.
+
 ## When detail fades
 
 The [lifecycle policy](https://github.com/onfire7777/Mnemosyne/blob/main/src/mnemosyne/lifecycle.py) tracks how much detail a memory retains. Its order is verbatim, extractive summary, abstractive gist, then statistical trace. A demotion decision moves an eligible item down one tier at a time. Protected items keep their tier. The sweep applies rehearsal scheduling and then evaluates utility against the configured threshold, which defaults to `0.18`.
