@@ -73,7 +73,9 @@ The [shared pipeline](https://github.com/onfire7777/Mnemosyne/blob/main/src/mnem
 
 [Belief revision](https://github.com/onfire7777/Mnemosyne/blob/main/src/mnemosyne/belief.py) compares assertions for a subject and property. Record the evidence behind a correction and the time it became true. A historical query can ask about an earlier interval even if the system learned of that interval later.
 
-Branches let a caller evaluate changes separately. A merge replays eligible changes into a destination. A discard removes the trial branch. Use an isolated test store for experiments and check the branch and tenant on both reads. A branch shares the engine's access rules.
+Branches let you try a change before merging or discarding it. Reads of an existing fact stay with the branch where they happened. For example, if you review a saved address in a draft and merge a new phone number, the address keeps its original read history on the main branch. An independent source can still confirm a fact.
+
+The [merge receipt](https://github.com/onfire7777/Mnemosyne/blob/main/docs/ENGINE-CONTRACT.md#cross-engine-assertion-identity-map) links promoted facts to their saved IDs. Replaying an unchanged copy preserves its timestamps. Older releases could update them during a merge, so a historical timestamp alone is weak evidence of a real read.
 
 A relation graph links entities through cited records. Personalized PageRank can surface neighbors beyond literal matches. Use `graph-neighbors` for adjacent entities, `graph-query` for multiple hops, `graph-timeline` for events and `graph-as-of` for a subject, predicate and time. These commands need existing relations. A standalone text note may have no graph edges. See the [CLI reference](CLI-Reference).
 
