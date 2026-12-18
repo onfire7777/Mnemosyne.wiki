@@ -47,6 +47,8 @@ The policy calls for abstention if the only supporting state is a gist or statis
 
 ## Learning and maintenance
 
+When two clients share a store, erasing an outcome in one can change the scores the other can support. A cached total must follow the committed history, including older outcomes folded by retention. The [learning guide](https://github.com/onfire7777/Mnemosyne/blob/main/docs/learning.md#when-two-assistants-learn-from-the-same-store) describes how the next writer checks those limits.
+
 Keep the receipt for context served to the assistant. Record which evidence the assistant used, the outcome of actual tools and any correction from the user. A declared use is evidence of application. A passing verification requires its own observation. See [outcome-grounded learning](https://github.com/onfire7777/Mnemosyne/blob/main/docs/learning.md), [maintained answers](https://github.com/onfire7777/Mnemosyne/blob/main/docs/mental-models.md) and [calibration and evaluation](Calibration-and-Evaluation).
 
 [Memory pipelines](Memory-Pipelines) · [Operations and preflight](Operations-and-Production-Preflight) · [CLI reference](CLI-Reference#testing-and-queue-workers)

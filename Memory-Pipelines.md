@@ -54,6 +54,8 @@ The outcome can be a promoted change, a rejection or a deferral. A worker can co
 
 ## Retrieval and answer assembly
 
+Suppose you said you left the lab on Thursday, then pasted a reply in which an assistant said Friday. For a question about when you left, Mnemosyne prefers your direct statement even if space allows only one result. With only the assistant's statement, it should abstain. See [personal questions and corrections](https://github.com/onfire7777/Mnemosyne/blob/main/docs/retrieval-reliability.md#personal-questions-and-corrections) for examples and limits.
+
 1. Resolve the authenticated reader, branch, time, trust and requested mode.
 2. Gather candidates from the applicable memory channels. The engine can use text, vectors, relations or passage evidence. [Engine internals](Engine-Internals) explains the routing choices.
 3. Check the current source behind a derived item. Resolve corrections and timestamps. Where a question needs two notes, keep the link between the right subject and the requested property.
